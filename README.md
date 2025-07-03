@@ -1,6 +1,6 @@
-# NanoNet.cu
+# NanoNet
 
-Neural network framework in C++/CUDA with no extra dependencies.
+Neural network framework in C++ with no extra dependencies.
 
 ## Plan
 

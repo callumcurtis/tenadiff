@@ -1,0 +1,22 @@
+.PHONY: test format --generate-coverage verify coverage setup-pre-commit
+
+test:
+	nix run .#test
+
+format:
+	find src test -type f \( -name "*.cpp" -o -name "*.hpp" \) | xargs clang-format -i
+
+--generate-coverage:
+	nix build .#coverage -o coverage
+
+verify: --generate-coverage
+	find src test -type f \( -name "*.cpp" -o -name "*.hpp" \) | xargs clang-format --dry-run --Werror
+	lcov --summary coverage/coverage.info --fail-under-lines 100
+
+coverage: --generate-coverage
+	xdg-open http://localhost:8080/index.html
+	cd coverage && python3 -m http.server 8080
+
+setup-pre-commit:
+	echo "make verify" > .git/hooks/pre-commit
+	chmod +x .git/hooks/pre-commit

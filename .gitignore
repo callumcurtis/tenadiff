@@ -1,0 +1,19 @@
+# cmake
+build/
+CMakeCache.txt
+CMakeFiles/
+
+# clangd
+.cache
+
+# direnv
+.direnv/
+
+# nix
+result
+
+# coverage
+coverage
+
+# scratch
+scratch/
