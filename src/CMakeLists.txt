@@ -1,5 +1,5 @@
 add_library(nanonet_lib
-  # TODO: add .cpp files
+  shape.cpp
 )
 
 target_include_directories(nanonet_lib

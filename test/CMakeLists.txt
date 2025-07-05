@@ -1,7 +1,7 @@
 find_package(Catch2 3 REQUIRED)
 
 add_executable(test
-  # TODO: add test_*.cpp files
+  test_shape.cpp
 )
 
 target_include_directories(test

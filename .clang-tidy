@@ -3,3 +3,4 @@ Checks: "*,
         -fuchsia-*,
         -altera-*,
 "
+WarningsAsErrors: "*"

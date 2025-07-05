@@ -28,4 +28,3 @@ can be demonstrated and performance measured.
 This project is inspired by [llm.c](https://github.com/karpathy/llm.c),
 [nanoGPT](https://github.com/karpathy/nanoGPT), and
 [litenet](https://github.com/martin226/litenet/tree/main).
-
