@@ -1,0 +1,5 @@
+Checks: "*,
+        -llvm*,
+        -fuchsia-*,
+        -altera-*,
+"

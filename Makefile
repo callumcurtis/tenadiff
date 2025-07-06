@@ -1,4 +1,4 @@
-.PHONY: test format --generate-coverage verify coverage setup-pre-commit
+.PHONY: test format generate-coverage verify coverage setup-pre-commit
 
 test:
 	nix run .#test
@@ -6,14 +6,19 @@ test:
 format:
 	find src test -type f \( -name "*.cpp" -o -name "*.hpp" \) | xargs clang-format -i
 
---generate-coverage:
+lint:
+	find src -type f \( -name "*.cpp" -o -name "*.hpp" \) | xargs clang-tidy -fix
+
+generate-coverage:
 	nix build .#coverage -o coverage
 
-verify: --generate-coverage
+verify:
 	find src test -type f \( -name "*.cpp" -o -name "*.hpp" \) | xargs clang-format --dry-run --Werror
+	$(MAKE) generate-coverage
 	lcov --summary coverage/coverage.info --fail-under-lines 100
+	find src -type f \( -name "*.cpp" -o -name "*.hpp" \) | xargs clang-tidy
 
-coverage: --generate-coverage
+coverage: generate-coverage
 	xdg-open http://localhost:8080/index.html
 	cd coverage && python3 -m http.server 8080
 
