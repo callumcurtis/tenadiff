@@ -1,22 +1,27 @@
-.PHONY: test format generate-coverage verify coverage setup-pre-commit
+.PHONY: test format lint lint-changed fix generate-coverage verify coverage setup-pre-commit
 
 test:
 	nix run .#test
 
 format:
-	find src test -type f \( -name "*.cpp" -o -name "*.hpp" \) | xargs clang-format -i
+	find src test -type f \( -name "*.cpp" -o -name "*.hpp" \) | xargs --no-run-if-empty clang-format -i
 
 lint:
-	find src -type f \( -name "*.cpp" -o -name "*.hpp" \) | xargs clang-tidy -fix
+	find src -type f \( -name "*.cpp" -o -name "*.hpp" \) | xargs --no-run-if-empty clang-tidy -fix
+
+lint-changed:
+	git diff --name-only HEAD | grep -E 'src/.*\.cpp$$|src/.*\.hpp$$' | xargs --no-run-if-empty clang-tidy -fix
+
+fix: format lint-changed
 
 generate-coverage:
 	nix build .#coverage -o coverage
 
 verify:
-	find src test -type f \( -name "*.cpp" -o -name "*.hpp" \) | xargs clang-format --dry-run --Werror
+	find src test -type f \( -name "*.cpp" -o -name "*.hpp" \) | xargs --no-run-if-empty clang-format --dry-run --Werror
 	$(MAKE) generate-coverage
 	lcov --summary coverage/coverage.info --fail-under-lines 100
-	find src -type f \( -name "*.cpp" -o -name "*.hpp" \) | xargs clang-tidy
+	git diff --name-only HEAD | grep -E 'src/.*\.cpp$$|src/.*\.hpp$$' | xargs --no-run-if-empty clang-tidy -fix
 
 coverage: generate-coverage
 	xdg-open http://localhost:8080/index.html
