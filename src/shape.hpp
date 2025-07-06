@@ -30,6 +30,12 @@ public:
   // Returns the total number of elements in the tensor.
   [[nodiscard]] auto numel() const -> Dimension;
 
+  // Compare two shapes for equality.
+  [[nodiscard]] auto operator==(const Shape &) const -> bool;
+
+  // Compare two shapes for inequality.
+  [[nodiscard]] auto operator!=(const Shape &) const -> bool;
+
 private:
   class Impl;
   std::unique_ptr<Impl> impl_;

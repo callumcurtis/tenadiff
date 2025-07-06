@@ -48,3 +48,33 @@ TEST_CASE("shape copy assignment to self") {
   copy = shape;
   REQUIRE(shape.numel() == copy.numel());
 }
+
+TEST_CASE("shape equality when equal") {
+  std::vector<Dimension> dimensions = {10, 17, 23};
+  Shape shape(dimensions);
+  Shape other(dimensions);
+  REQUIRE(shape == other);
+}
+
+TEST_CASE("shape equality when not equal") {
+  std::vector<Dimension> dimensions = {10, 17, 23};
+  Shape shape(dimensions);
+  std::vector<Dimension> other_dimensions = {10, 17, 24};
+  Shape other(other_dimensions);
+  REQUIRE(!(shape == other));
+}
+
+TEST_CASE("shape inequality when not equal") {
+  std::vector<Dimension> dimensions = {10, 17, 23};
+  Shape shape(dimensions);
+  std::vector<Dimension> other_dimensions = {10, 17, 24};
+  Shape other(other_dimensions);
+  REQUIRE(shape != other);
+}
+
+TEST_CASE("shape inequality when equal") {
+  std::vector<Dimension> dimensions = {10, 17, 23};
+  Shape shape(dimensions);
+  Shape other(dimensions);
+  REQUIRE(!(shape != other));
+}

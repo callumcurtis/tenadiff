@@ -1,5 +1,6 @@
 add_library(nanonet_lib
   shape.cpp
+  tensor.hpp
 )
 
 target_include_directories(nanonet_lib

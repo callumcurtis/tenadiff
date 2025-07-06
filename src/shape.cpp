@@ -37,6 +37,16 @@ public:
     return numel;
   }
 
+  // Compare two shapes for equality.
+  [[nodiscard]] auto operator==(const Impl &other) const -> bool {
+    return dimensions_ == other.dimensions_;
+  }
+
+  // Compare two shapes for inequality.
+  [[nodiscard]] auto operator!=(const Impl &other) const -> bool {
+    return !operator==(other);
+  }
+
 private:
   // The dimensions of the shape.
   std::vector<Dimension> dimensions_;
@@ -63,3 +73,13 @@ auto Shape::operator=(const Shape &other) -> Shape & {
 
 // Returns the total number of elements in the tensor.
 auto Shape::numel() const -> Dimension { return impl_->numel(); }
+
+// Compare two shapes for equality.
+auto Shape::operator==(const Shape &other) const -> bool {
+  return impl_->operator==(*other.impl_);
+}
+
+// Compare two shapes for inequality.
+auto Shape::operator!=(const Shape &other) const -> bool {
+  return impl_->operator!=(*other.impl_);
+}
