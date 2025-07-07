@@ -1,5 +1,8 @@
 #include "shape.hpp"
+#include <limits>
 #include <memory>
+#include <span>
+#include <stdexcept>
 #include <vector>
 
 class Shape::Impl {
@@ -8,8 +11,13 @@ public:
   Impl() = delete;
 
   // Move the dimensions into the member.
-  explicit Impl(const std::vector<Dimension> &dimensions)
-      : dimensions_(dimensions) {}
+  explicit Impl(const std::span<const DimensionSize> &dimensions)
+      : dimensions_(dimensions.begin(), dimensions.end()) {
+    if (dimensions.size() > std::numeric_limits<DimensionCount>::max()) {
+      throw std::invalid_argument(
+          "The number of dimensions in the shape is too large.");
+    }
+  }
 
   // Default destructor.
   ~Impl() = default;
@@ -23,18 +31,23 @@ public:
   auto operator=(Impl &&) -> Impl & = default;
 
   // Returns the total number of elements in the tensor.
-  [[nodiscard]] auto numel() const -> Dimension {
+  [[nodiscard]] auto numel() const -> DimensionSize {
     // If there are no dimensions, the number of elements is 0.
     if (dimensions_.empty()) {
       return 0;
     }
 
     // Otherwise, the number of elements is the product of the dimensions.
-    Dimension numel = 1;
+    DimensionSize numel = 1;
     for (auto dimension : dimensions_) {
       numel *= dimension;
     }
     return numel;
+  }
+
+  // Returns the number of dimensions in the shape.
+  [[nodiscard]] auto numdim() const -> DimensionCount {
+    return dimensions_.size();
   }
 
   // Compare two shapes for equality.
@@ -47,16 +60,21 @@ public:
     return !operator==(other);
   }
 
+  // Returns the size of the given dimension.
+  [[nodiscard]] auto at(DimensionCount index) const -> DimensionSize {
+    return dimensions_.at(index);
+  }
+
 private:
   // The dimensions of the shape.
-  std::vector<Dimension> dimensions_;
+  std::vector<DimensionSize> dimensions_;
 };
 
 // Destroys the implementation.
 Shape::~Shape() = default;
 
-// Construction requires a vector of dimensions.
-Shape::Shape(const std::vector<Dimension> &dimensions)
+// Construction requires a span of dimensions.
+Shape::Shape(const std::span<const DimensionSize> &dimensions)
     : impl_(std::make_unique<Impl>(dimensions)) {}
 
 // Copy construction is allowed.
@@ -72,7 +90,10 @@ auto Shape::operator=(const Shape &other) -> Shape & {
 }
 
 // Returns the total number of elements in the tensor.
-auto Shape::numel() const -> Dimension { return impl_->numel(); }
+auto Shape::numel() const -> DimensionSize { return impl_->numel(); }
+
+// Returns the number of dimensions in the shape.
+auto Shape::numdim() const -> DimensionCount { return impl_->numdim(); }
 
 // Compare two shapes for equality.
 auto Shape::operator==(const Shape &other) const -> bool {
@@ -82,4 +103,9 @@ auto Shape::operator==(const Shape &other) const -> bool {
 // Compare two shapes for inequality.
 auto Shape::operator!=(const Shape &other) const -> bool {
   return impl_->operator!=(*other.impl_);
+}
+
+// Returns the size of the given dimension.
+auto Shape::at(DimensionCount index) const -> DimensionSize {
+  return impl_->at(index);
 }

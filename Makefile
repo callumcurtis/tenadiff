@@ -12,7 +12,7 @@ lint:
 lint-changed:
 	git diff --name-only HEAD | grep -E 'src/.*\.cpp$$|src/.*\.hpp$$' | xargs --no-run-if-empty clang-tidy -fix
 
-fix: format lint-changed
+fix: lint-changed format
 
 generate-coverage:
 	nix build .#coverage -o coverage

@@ -1,11 +1,15 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
-#include <vector>
+#include <span>
 
-// Dimensions are components of a tensor's shape.
-using Dimension = size_t;
+// The number of elements in a dimension.
+using DimensionSize = size_t;
+
+// The number of dimensions in a shape.
+using DimensionCount = uint8_t;
 
 // Shape describes the dimensions of a tensor.
 class Shape {
@@ -13,8 +17,8 @@ public:
   // No default constructor.
   Shape() = delete;
 
-  // Constructs a shape from a vector of dimensions.
-  explicit Shape(const std::vector<Dimension> &dimensions);
+  // Constructs a shape from a span of dimensions.
+  explicit Shape(const std::span<const DimensionSize> &dimensions);
 
   // Destroys the shape.
   ~Shape();
@@ -28,13 +32,19 @@ public:
   auto operator=(Shape &&) -> Shape & = default;
 
   // Returns the total number of elements in the tensor.
-  [[nodiscard]] auto numel() const -> Dimension;
+  [[nodiscard]] auto numel() const -> DimensionSize;
+
+  // Returns the number of dimensions in the shape.
+  [[nodiscard]] auto numdim() const -> DimensionCount;
 
   // Compare two shapes for equality.
   [[nodiscard]] auto operator==(const Shape &) const -> bool;
 
   // Compare two shapes for inequality.
   [[nodiscard]] auto operator!=(const Shape &) const -> bool;
+
+  // Returns the size of the given dimension.
+  [[nodiscard]] auto at(DimensionCount index) const -> DimensionSize;
 
 private:
   class Impl;
