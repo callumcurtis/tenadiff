@@ -104,3 +104,13 @@ TEST_CASE("shape with too many dimensions") {
   std::vector<DimensionSize> dimensions(300);
   REQUIRE_THROWS_AS(Shape(dimensions), std::invalid_argument);
 }
+
+TEST_CASE("indexing a shape ") {
+  Shape shape(std::vector<DimensionSize>{10, 17, 23});
+  REQUIRE(shape[0] == 10);
+  REQUIRE(shape[1] == 17);
+  REQUIRE(shape[2] == 23);
+  REQUIRE(shape.at(0) == 10);
+  REQUIRE(shape.at(1) == 17);
+  REQUIRE(shape.at(2) == 23);
+}

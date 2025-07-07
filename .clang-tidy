@@ -2,5 +2,6 @@ Checks: "*,
         -llvm*,
         -fuchsia-*,
         -altera-*,
+        -google-*,
 "
 WarningsAsErrors: "*"

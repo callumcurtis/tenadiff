@@ -59,3 +59,77 @@ TEST_CASE("indexing a three-dimensional tensor") {
   std::vector<DimensionSize> index = {1, 0, 2};
   REQUIRE(tensor.at(index) == 15);
 }
+
+TEST_CASE("matrix multiplication of two 2x2 tensors") {
+  Shape shape(std::vector<DimensionSize>{2, 2});
+
+  Tensor<int> a(shape);
+  std::vector<int> data = {11, 3, 7, 11};
+  std::copy(data.begin(), data.end(), a.begin());
+
+  Tensor<int> b(shape);
+  data = {8, 2, 6, 4};
+  std::copy(data.begin(), data.end(), b.begin());
+
+  Tensor<int> c(shape);
+  a.matmul(b, c);
+
+  std::vector<int> expected = {106, 34, 122, 58};
+  std::vector<int> actual(c.begin(), c.end());
+
+  REQUIRE(expected == actual);
+}
+
+TEST_CASE("matrix multiplication of a 1x2 and 2x3 tensor") {
+  Tensor<int> a(Shape(std::vector<DimensionSize>{1, 2}));
+  std::vector<int> data = {3, 8};
+  std::copy(data.begin(), data.end(), a.begin());
+
+  Tensor<int> b(Shape(std::vector<DimensionSize>{2, 3}));
+  data = {8, 4, 7, 4, 1, 2};
+  std::copy(data.begin(), data.end(), b.begin());
+
+  Tensor<int> c(Shape(std::vector<DimensionSize>{1, 3}));
+  a.matmul(b, c);
+
+  std::vector<int> expected = {56, 20, 37};
+  std::vector<int> actual(c.begin(), c.end());
+
+  REQUIRE(expected == actual);
+}
+
+TEST_CASE("matrix multiplication with 1 dimensional tensors") {
+  Tensor<int> a(Shape(std::vector<DimensionSize>{1}));
+  Tensor<int> b(Shape(std::vector<DimensionSize>{1}));
+  Tensor<int> c(Shape(std::vector<DimensionSize>{1}));
+  REQUIRE_THROWS_AS(a.matmul(b, c), std::invalid_argument);
+}
+
+TEST_CASE("matrix multiplication with 3 dimensional tensors") {
+  Tensor<int> a(Shape(std::vector<DimensionSize>{2, 2, 3}));
+  Tensor<int> b(Shape(std::vector<DimensionSize>{2, 3, 2}));
+  Tensor<int> c(Shape(std::vector<DimensionSize>{2, 2, 2}));
+  REQUIRE_THROWS_AS(a.matmul(b, c), std::invalid_argument);
+}
+
+TEST_CASE("matrix multiplication with incompatible dimensions") {
+  Tensor<int> a(Shape(std::vector<DimensionSize>{2, 3}));
+  Tensor<int> b(Shape(std::vector<DimensionSize>{2, 2}));
+  Tensor<int> c(Shape(std::vector<DimensionSize>{2, 3}));
+  REQUIRE_THROWS_AS(a.matmul(b, c), std::invalid_argument);
+}
+
+TEST_CASE("matrix multiplication with incompatible output dimensions") {
+  Tensor<int> a(Shape(std::vector<DimensionSize>{2, 3}));
+  Tensor<int> b(Shape(std::vector<DimensionSize>{3, 2}));
+  Tensor<int> c(Shape(std::vector<DimensionSize>{3, 3}));
+  REQUIRE_THROWS_AS(a.matmul(b, c), std::invalid_argument);
+}
+
+TEST_CASE(
+    "matrix multiplication with output tensor as one of the input tensors") {
+  Tensor<int> a(Shape(std::vector<DimensionSize>{2, 2}));
+  Tensor<int> b(Shape(std::vector<DimensionSize>{2, 2}));
+  REQUIRE_THROWS_AS(a.matmul(b, a), std::invalid_argument);
+  REQUIRE_THROWS_AS(a.matmul(b, b), std::invalid_argument);
+}

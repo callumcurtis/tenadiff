@@ -64,8 +64,9 @@ public:
     assert(shape_.numel() > 0);
     // Derive the flattened index from the multi-dimensional index.
     // In row-major order, the last dimension is contiguous in memory.
-    // The index is calculated as: sum_{k=1}^d (product_{l=k+1}^d dimension_l) *
-    // index_k Where dimension_l is the size of the l-th dimension and index_k
+    // The index is calculated as:
+    // sum_{k=1}^d (product_{l=k+1}^d dimension_l) * index_k
+    // Where dimension_l is the size of the l-th dimension and index_k
     // is the k-th element of the index. The sum will be accumulated into
     // flat_index, which will contain the final result. The product will be
     // accumulated into dimension_product. If we iterate over the dimensions in
@@ -74,9 +75,56 @@ public:
     DimensionSize dimension_product = 1;
     for (DimensionCount i = shape_.numdim(); i-- > 0;) {
       flat_index += index[i] * dimension_product;
-      dimension_product *= shape_.at(i);
+      dimension_product *= shape_[i];
     }
     return data_.at(flat_index);
+  }
+
+  // Matrix multiply the tensor with another tensor.
+  auto matmul(const Tensor &other, Tensor &out) const -> Tensor & {
+    // The output tensor must not be either of the input tensors.
+    if (&other == &out || &out == this) {
+      throw std::invalid_argument("The output tensor must not be either of the "
+                                  "input tensors.");
+    }
+    // Both tensors must be 2-dimensional.
+    // TODO: allow tensors of greater dimensionality.
+    if (shape_.numdim() != 2 || other.shape().numdim() != 2) {
+      throw std::invalid_argument("The tensors must be 2-dimensional.");
+    }
+    // The two tensors must have compatible dimensions for matrix
+    // multiplication.
+    if (shape_[1] != other.shape_[0]) {
+      throw std::invalid_argument("The tensors must have compatible dimensions "
+                                  "for matrix multiplication.");
+    }
+    // The output tensor must have the same shape as the matrix product of the
+    // two input tensors.
+    if (out.shape_[0] != shape_[0] || out.shape_[1] != other.shape_[1]) {
+      throw std::invalid_argument(
+          "The output tensor must have the same shape as the matrix product of "
+          "the two input tensors.");
+    }
+
+    // TODO: implement more efficient matrix multiplications on the CPU using
+    // cache-aware chunking.
+    // TODO: implement matrix multiplications on the GPU using CUDA.
+    // TODO: allow swapping between matrix multiplication algorithms at runtime.
+
+    // Use naive matrix multiplication on the CPU. The algorithm is:
+    // out_{ij} = sum_{k=0}^{shape_[1]} this_{ik} * other_{kj}
+    // For all i in [0, shape_[0]) and j in [0, other.shape_[1]).
+    for (DimensionSize i = 0; i < shape_[0]; ++i) {
+      for (DimensionSize j = 0; j < other.shape_[1]; ++j) {
+        const DimensionSize out_index = (i * other.shape_[1]) + j;
+        out.data_[out_index] = 0;
+        for (DimensionSize k = 0; k < shape_[1]; ++k) {
+          out.data_[out_index] += data_[(i * shape_[1]) + k] *
+                                  other.data_[(k * other.shape_[1]) + j];
+        }
+      }
+    }
+    return out;
   }
 
 private:

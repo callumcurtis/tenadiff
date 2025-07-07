@@ -65,6 +65,11 @@ public:
     return dimensions_.at(index);
   }
 
+  // Returns the size of the given dimension.
+  [[nodiscard]] auto operator[](DimensionCount index) const -> DimensionSize {
+    return dimensions_[index];
+  }
+
 private:
   // The dimensions of the shape.
   std::vector<DimensionSize> dimensions_;
@@ -108,4 +113,9 @@ auto Shape::operator!=(const Shape &other) const -> bool {
 // Returns the size of the given dimension.
 auto Shape::at(DimensionCount index) const -> DimensionSize {
   return impl_->at(index);
+}
+
+// Returns the size of the given dimension.
+auto Shape::operator[](DimensionCount index) const -> DimensionSize {
+  return impl_->operator[](index);
 }

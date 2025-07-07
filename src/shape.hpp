@@ -46,6 +46,9 @@ public:
   // Returns the size of the given dimension.
   [[nodiscard]] auto at(DimensionCount index) const -> DimensionSize;
 
+  // Returns the size of the given dimension.
+  [[nodiscard]] auto operator[](DimensionCount index) const -> DimensionSize;
+
 private:
   class Impl;
   std::unique_ptr<Impl> impl_;
