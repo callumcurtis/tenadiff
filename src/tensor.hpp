@@ -22,6 +22,18 @@ public:
     }
   }
 
+  // Constructs a tensor with the given shape and data.
+  Tensor(const Shape &shape, const std::span<const T> data)
+      : shape_(shape), data_(data.begin(), data.end()) {
+    if (shape.numel() == 0) {
+      throw std::invalid_argument("The tensor is empty.");
+    }
+    if (data.size() != shape.numel()) {
+      throw std::invalid_argument("The size of the data does not match the "
+                                  "shape of the tensor.");
+    }
+  }
+
   // Default destructor.
   ~Tensor() = default;
 
@@ -46,13 +58,13 @@ public:
   [[nodiscard]] auto end() -> iterator { return data_.end(); }
   [[nodiscard]] auto end() const -> const_iterator { return data_.end(); }
 
-  // Return a reference to the element at the given index in multi-dimensional
-  // space.
+  // Return a const reference to the element at the given index in
+  // multi-dimensional space.
   //
   // The index is a span of indices, one for each dimension of the tensor.
   // The number of dimensions in the index must match the number of dimensions
   // in the shape. In other words, the index must be fully specified.
-  auto at(std::span<const DimensionSize> index) -> T & {
+  auto at(const std::span<const DimensionSize> index) const -> const T & {
     // Check that the dimensionality of the index matches the dimensionality of
     // the shape.
     if (index.size() != shape_.numdim()) {
@@ -78,6 +90,16 @@ public:
       dimension_product *= shape_[i];
     }
     return data_.at(flat_index);
+  }
+
+  // Return a reference to the element at the given index in multi-dimensional
+  // space.
+  //
+  // The index is a span of indices, one for each dimension of the tensor.
+  // The number of dimensions in the index must match the number of dimensions
+  // in the shape. In other words, the index must be fully specified.
+  auto at(const std::span<const DimensionSize> index) -> T & {
+    return const_cast<T &>(const_cast<const Tensor<T> *>(this)->at(index));
   }
 
   // Matrix multiply the tensor with another tensor.

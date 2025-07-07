@@ -34,42 +34,58 @@ TEST_CASE("indexing a tensor using the wrong number of dimensions") {
 
 TEST_CASE("indexing a one-dimensional tensor") {
   Shape shape(std::vector<DimensionSize>{6});
-  Tensor<int> tensor(shape);
   std::vector<int> data = {1, 2, 3, 4, 5, 6};
-  std::copy(data.begin(), data.end(), tensor.begin());
+  Tensor<int> tensor(shape, data);
   std::vector<DimensionSize> index = {3};
   REQUIRE(tensor.at(index) == 4);
 }
 
 TEST_CASE("indexing a two-dimensional tensor") {
   Shape shape(std::vector<DimensionSize>{2, 3});
-  Tensor<int> tensor(shape);
   std::vector<int> data = {1, 2, 3, 4, 5, 6};
-  std::copy(data.begin(), data.end(), tensor.begin());
+  Tensor<int> tensor(shape, data);
   std::vector<DimensionSize> index = {1, 0};
   REQUIRE(tensor.at(index) == 4);
 }
 
 TEST_CASE("indexing a three-dimensional tensor") {
   Shape shape(std::vector<DimensionSize>{2, 3, 4});
-  Tensor<int> tensor(shape);
   std::vector<int> data = {1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12,
                            13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24};
-  std::copy(data.begin(), data.end(), tensor.begin());
+  Tensor<int> tensor(shape, data);
   std::vector<DimensionSize> index = {1, 0, 2};
   REQUIRE(tensor.at(index) == 15);
+}
+
+TEST_CASE("indexing a constant tensor") {
+  Shape shape(std::vector<DimensionSize>{2, 3, 4});
+  std::vector<int> data = {1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12,
+                           13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24};
+  const Tensor<int> tensor(shape, data);
+  std::vector<DimensionSize> index = {1, 0, 2};
+  REQUIRE(tensor.at(index) == 15);
+}
+
+TEST_CASE("creating a tensor with data that does not match the shape") {
+  Shape shape(std::vector<DimensionSize>{2, 3, 4});
+  std::vector<int> data = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
+  REQUIRE_THROWS_AS(Tensor<int>(shape, data), std::invalid_argument);
+}
+
+TEST_CASE("creating a tensor with data that is empty") {
+  Shape shape(std::vector<DimensionSize>{0});
+  std::vector<int> data = {};
+  REQUIRE_THROWS_AS(Tensor<int>(shape, data), std::invalid_argument);
 }
 
 TEST_CASE("matrix multiplication of two 2x2 tensors") {
   Shape shape(std::vector<DimensionSize>{2, 2});
 
-  Tensor<int> a(shape);
   std::vector<int> data = {11, 3, 7, 11};
-  std::copy(data.begin(), data.end(), a.begin());
+  Tensor<int> a(shape, data);
 
-  Tensor<int> b(shape);
   data = {8, 2, 6, 4};
-  std::copy(data.begin(), data.end(), b.begin());
+  Tensor<int> b(shape, data);
 
   Tensor<int> c(shape);
   a.matmul(b, c);
@@ -81,13 +97,11 @@ TEST_CASE("matrix multiplication of two 2x2 tensors") {
 }
 
 TEST_CASE("matrix multiplication of a 1x2 and 2x3 tensor") {
-  Tensor<int> a(Shape(std::vector<DimensionSize>{1, 2}));
   std::vector<int> data = {3, 8};
-  std::copy(data.begin(), data.end(), a.begin());
+  Tensor<int> a(Shape(std::vector<DimensionSize>{1, 2}), data);
 
-  Tensor<int> b(Shape(std::vector<DimensionSize>{2, 3}));
   data = {8, 4, 7, 4, 1, 2};
-  std::copy(data.begin(), data.end(), b.begin());
+  Tensor<int> b(Shape(std::vector<DimensionSize>{2, 3}), data);
 
   Tensor<int> c(Shape(std::vector<DimensionSize>{1, 3}));
   a.matmul(b, c);
