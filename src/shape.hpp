@@ -3,13 +3,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <span>
+#include <vector>
 
 // The number of elements in a dimension.
-using DimensionSize = size_t;
+using dimension_size_t = size_t;
 
 // The number of dimensions in a shape.
-using DimensionCount = uint8_t;
+using dimension_count_t = uint8_t;
 
 // Shape describes the dimensions of a tensor.
 class Shape {
@@ -17,8 +17,8 @@ public:
   // No default constructor.
   Shape() = delete;
 
-  // Constructs a shape from a span of dimensions.
-  explicit Shape(const std::span<const DimensionSize> &dimensions);
+  // Constructs a shape from a vector of dimensions.
+  explicit Shape(std::vector<dimension_size_t> &&dimensions);
 
   // Destroys the shape.
   ~Shape();
@@ -28,14 +28,14 @@ public:
   auto operator=(const Shape &) -> Shape &;
 
   // Move operations are allowed.
-  Shape(Shape &&) = default;
-  auto operator=(Shape &&) -> Shape & = default;
+  Shape(Shape &&) noexcept;
+  auto operator=(Shape &&) noexcept -> Shape &;
 
   // Returns the total number of elements in the tensor.
-  [[nodiscard]] auto numel() const -> DimensionSize;
+  [[nodiscard]] auto numel() const -> dimension_size_t;
 
   // Returns the number of dimensions in the shape.
-  [[nodiscard]] auto numdim() const -> DimensionCount;
+  [[nodiscard]] auto numdim() const -> dimension_count_t;
 
   // Compare two shapes for equality.
   [[nodiscard]] auto operator==(const Shape &) const -> bool;
@@ -44,10 +44,11 @@ public:
   [[nodiscard]] auto operator!=(const Shape &) const -> bool;
 
   // Returns the size of the given dimension.
-  [[nodiscard]] auto at(DimensionCount index) const -> DimensionSize;
+  [[nodiscard]] auto at(dimension_count_t index) const -> dimension_size_t;
 
   // Returns the size of the given dimension.
-  [[nodiscard]] auto operator[](DimensionCount index) const -> DimensionSize;
+  [[nodiscard]] auto operator[](dimension_count_t index) const
+      -> dimension_size_t;
 
 private:
   class Impl;

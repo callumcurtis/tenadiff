@@ -5,6 +5,7 @@
 #include <cassert>
 #include <span>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 // Tensor describes a multi-dimensional array of elements of type T.
@@ -16,19 +17,20 @@ public:
   Tensor() = delete;
 
   // Constructs a tensor with the given shape.
-  explicit Tensor(const Shape &shape) : shape_(shape), data_(shape.numel()) {
-    if (shape.numel() == 0) {
+  explicit Tensor(Shape &&shape)
+      : shape_(std::move(shape)), data_(shape_.numel()) {
+    if (shape_.numel() == 0) {
       throw std::invalid_argument("The tensor is empty.");
     }
   }
 
   // Constructs a tensor with the given shape and data.
-  Tensor(const Shape &shape, const std::span<const T> data)
-      : shape_(shape), data_(data.begin(), data.end()) {
-    if (shape.numel() == 0) {
+  Tensor(Shape &&shape, std::vector<T> &&data)
+      : shape_(std::move(shape)), data_(std::move(data)) {
+    if (shape_.numel() == 0) {
       throw std::invalid_argument("The tensor is empty.");
     }
-    if (data.size() != shape.numel()) {
+    if (data_.size() != shape_.numel()) {
       throw std::invalid_argument("The size of the data does not match the "
                                   "shape of the tensor.");
     }
@@ -64,7 +66,7 @@ public:
   // The index is a span of indices, one for each dimension of the tensor.
   // The number of dimensions in the index must match the number of dimensions
   // in the shape. In other words, the index must be fully specified.
-  auto at(const std::span<const DimensionSize> index) const -> const T & {
+  auto at(const std::span<const dimension_size_t> index) const -> const T & {
     // Check that the dimensionality of the index matches the dimensionality of
     // the shape.
     if (index.size() != shape_.numdim()) {
@@ -83,9 +85,9 @@ public:
     // flat_index, which will contain the final result. The product will be
     // accumulated into dimension_product. If we iterate over the dimensions in
     // reverse order, we can accumulate the dimension_product as we go.
-    DimensionSize flat_index = 0;
-    DimensionSize dimension_product = 1;
-    for (DimensionCount i = shape_.numdim(); i-- > 0;) {
+    dimension_size_t flat_index = 0;
+    dimension_size_t dimension_product = 1;
+    for (dimension_count_t i = shape_.numdim(); i-- > 0;) {
       flat_index += index[i] * dimension_product;
       dimension_product *= shape_[i];
     }
@@ -98,7 +100,7 @@ public:
   // The index is a span of indices, one for each dimension of the tensor.
   // The number of dimensions in the index must match the number of dimensions
   // in the shape. In other words, the index must be fully specified.
-  auto at(const std::span<const DimensionSize> index) -> T & {
+  auto at(const std::span<const dimension_size_t> index) -> T & {
     return const_cast<T &>(const_cast<const Tensor<T> *>(this)->at(index));
   }
 
@@ -136,11 +138,11 @@ public:
     // Use naive matrix multiplication on the CPU. The algorithm is:
     // out_{ij} = sum_{k=0}^{shape_[1]} this_{ik} * other_{kj}
     // For all i in [0, shape_[0]) and j in [0, other.shape_[1]).
-    for (DimensionSize i = 0; i < shape_[0]; ++i) {
-      for (DimensionSize j = 0; j < other.shape_[1]; ++j) {
-        const DimensionSize out_index = (i * other.shape_[1]) + j;
+    for (dimension_size_t i = 0; i < shape_[0]; ++i) {
+      for (dimension_size_t j = 0; j < other.shape_[1]; ++j) {
+        const dimension_size_t out_index = (i * other.shape_[1]) + j;
         out.data_[out_index] = 0;
-        for (DimensionSize k = 0; k < shape_[1]; ++k) {
+        for (dimension_size_t k = 0; k < shape_[1]; ++k) {
           out.data_[out_index] += data_[(i * shape_[1]) + k] *
                                   other.data_[(k * other.shape_[1]) + j];
         }
