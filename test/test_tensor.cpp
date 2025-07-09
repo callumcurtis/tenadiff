@@ -92,10 +92,10 @@ TEST_CASE("matrix multiplication of two 2x2 tensors") {
   Tensor<int> c((Shape(shape)));
   a.matmul(b, c);
 
-  std::vector<int> expected = {106, 34, 122, 58};
-  std::vector<int> actual(c.begin(), c.end());
-
-  REQUIRE(expected == actual);
+  REQUIRE(c.at(std::vector<dimension_size_t>{0, 0}) == 106);
+  REQUIRE(c.at(std::vector<dimension_size_t>{0, 1}) == 34);
+  REQUIRE(c.at(std::vector<dimension_size_t>{1, 0}) == 122);
+  REQUIRE(c.at(std::vector<dimension_size_t>{1, 1}) == 58);
 }
 
 TEST_CASE("matrix multiplication of a 1x2 and 2x3 tensor") {
@@ -108,10 +108,9 @@ TEST_CASE("matrix multiplication of a 1x2 and 2x3 tensor") {
   Tensor<int> c(Shape(std::vector<dimension_size_t>{1, 3}));
   a.matmul(b, c);
 
-  std::vector<int> expected = {56, 20, 37};
-  std::vector<int> actual(c.begin(), c.end());
-
-  REQUIRE(expected == actual);
+  REQUIRE(c.at(std::vector<dimension_size_t>{0, 0}) == 56);
+  REQUIRE(c.at(std::vector<dimension_size_t>{0, 1}) == 20);
+  REQUIRE(c.at(std::vector<dimension_size_t>{0, 2}) == 37);
 }
 
 TEST_CASE("matrix multiplication with 1 dimensional tensors") {

@@ -1,4 +1,5 @@
 #include "shape.hpp"
+
 #include <limits>
 #include <memory>
 #include <stdexcept>

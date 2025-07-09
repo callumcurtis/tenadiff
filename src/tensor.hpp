@@ -11,6 +11,9 @@
 // Tensor describes a multi-dimensional array of elements of type T.
 //
 // Elements are stored in row-major order in a contiguous memory block.
+// Once the tensor is constructed, its shape is immutable.
+// During creation, data is provided as a flat array in row-major order.
+// After creation, elements are accessed using a multi-dimensional index.
 template <typename T> class Tensor {
 public:
   // No default constructor.
@@ -49,16 +52,6 @@ public:
 
   // Returns the shape of the tensor.
   [[nodiscard]] auto shape() const -> const Shape & { return shape_; }
-
-  // Iterators.
-  using iterator = typename std::vector<T>::iterator;
-  using const_iterator = typename std::vector<T>::const_iterator;
-
-  // Container interface.
-  [[nodiscard]] auto begin() -> iterator { return data_.begin(); }
-  [[nodiscard]] auto begin() const -> const_iterator { return data_.begin(); }
-  [[nodiscard]] auto end() -> iterator { return data_.end(); }
-  [[nodiscard]] auto end() const -> const_iterator { return data_.end(); }
 
   // Return a const reference to the element at the given index in
   // multi-dimensional space.
