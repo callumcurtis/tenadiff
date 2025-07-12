@@ -20,7 +20,7 @@ public:
   Tensor() = delete;
 
   // Constructs a tensor with the given shape.
-  explicit Tensor(Shape &&shape)
+  explicit Tensor(Shape shape)
       : shape_(std::move(shape)), data_(shape_.numel()) {
     if (shape_.numel() == 0) {
       throw std::invalid_argument("The tensor is empty.");
@@ -28,7 +28,7 @@ public:
   }
 
   // Constructs a tensor with the given shape and data.
-  Tensor(Shape &&shape, std::vector<T> &&data)
+  Tensor(Shape shape, std::vector<T> data)
       : shape_(std::move(shape)), data_(std::move(data)) {
     if (shape_.numel() == 0) {
       throw std::invalid_argument("The tensor is empty.");
@@ -38,17 +38,6 @@ public:
                                   "shape of the tensor.");
     }
   }
-
-  // Default destructor.
-  ~Tensor() = default;
-
-  // Copy operations are allowed.
-  Tensor(const Tensor &) = default;
-  auto operator=(const Tensor &) -> Tensor & = default;
-
-  // Move operations are allowed.
-  Tensor(Tensor &&) = default;
-  auto operator=(Tensor &&) -> Tensor & = default;
 
   // Returns the shape of the tensor.
   [[nodiscard]] auto shape() const -> const Shape & { return shape_; }

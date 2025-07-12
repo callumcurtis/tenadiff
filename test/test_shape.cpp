@@ -94,8 +94,8 @@ TEST_CASE("shape inequality when equal") {
 }
 
 TEST_CASE("shape with too many dimensions") {
-  std::vector<dimension_size_t> dimensions(300);
-  REQUIRE_THROWS_AS(Shape(std::move(dimensions)), std::invalid_argument);
+  REQUIRE_THROWS_AS(Shape(std::vector<dimension_size_t>(300)),
+                    std::invalid_argument);
 }
 
 TEST_CASE("indexing a shape ") {

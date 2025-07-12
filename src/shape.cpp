@@ -12,24 +12,13 @@ public:
   Impl() = delete;
 
   // Move the dimensions into the member.
-  explicit Impl(std::vector<dimension_size_t> &&dimensions)
+  explicit Impl(std::vector<dimension_size_t> dimensions)
       : dimensions_(std::move(dimensions)) {
     if (dimensions_.size() > std::numeric_limits<dimension_count_t>::max()) {
       throw std::invalid_argument(
           "The number of dimensions in the shape is too large.");
     }
   }
-
-  // Default destructor.
-  ~Impl() = default;
-
-  // Copy operations are allowed.
-  Impl(const Impl &) = default;
-  auto operator=(const Impl &) -> Impl & = default;
-
-  // Move operations are allowed.
-  Impl(Impl &&) = default;
-  auto operator=(Impl &&) -> Impl & = default;
 
   // Returns the total number of elements in the tensor.
   [[nodiscard]] auto numel() const -> dimension_size_t {
@@ -77,30 +66,23 @@ private:
   std::vector<dimension_size_t> dimensions_;
 };
 
-// Destroys the implementation.
+// Rule of 5.
+// PIMPL requires a destructor.
 Shape::~Shape() = default;
-
-// Construction requires a vector of dimensions.
-Shape::Shape(std::vector<dimension_size_t> &&dimensions)
-    : impl_(std::make_unique<Impl>(std::move(dimensions))) {}
-
-// Copy construction is allowed.
 Shape::Shape(const Shape &other)
     : impl_(std::make_unique<Impl>(*other.impl_)) {}
-
-// Copy assignment is allowed.
 auto Shape::operator=(const Shape &other) -> Shape & {
   if (this != &other) {
     impl_ = std::make_unique<Impl>(*other.impl_);
   }
   return *this;
 }
-
-// Move construction is allowed.
 Shape::Shape(Shape &&other) noexcept = default;
-
-// Move assignment is allowed.
 auto Shape::operator=(Shape &&other) noexcept -> Shape & = default;
+
+// Construction requires a vector of dimensions.
+Shape::Shape(std::vector<dimension_size_t> dimensions)
+    : impl_(std::make_unique<Impl>(std::move(dimensions))) {}
 
 // Returns the total number of elements in the tensor.
 auto Shape::numel() const -> dimension_size_t { return impl_->numel(); }

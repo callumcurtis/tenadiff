@@ -14,22 +14,19 @@ using dimension_count_t = uint8_t;
 // Shape describes the dimensions of a tensor.
 class Shape {
 public:
+  // Rule of 5.
+  // PIMPL requires a destructor.
+  ~Shape();
+  Shape(const Shape &);
+  Shape(Shape &&) noexcept;
+  auto operator=(const Shape &) -> Shape &;
+  auto operator=(Shape &&) noexcept -> Shape &;
+
   // No default constructor.
   Shape() = delete;
 
   // Constructs a shape from a vector of dimensions.
-  explicit Shape(std::vector<dimension_size_t> &&dimensions);
-
-  // Destroys the shape.
-  ~Shape();
-
-  // Copy operations are allowed.
-  Shape(const Shape &);
-  auto operator=(const Shape &) -> Shape &;
-
-  // Move operations are allowed.
-  Shape(Shape &&) noexcept;
-  auto operator=(Shape &&) noexcept -> Shape &;
+  explicit Shape(std::vector<dimension_size_t> dimensions);
 
   // Returns the total number of elements in the tensor.
   [[nodiscard]] auto numel() const -> dimension_size_t;
