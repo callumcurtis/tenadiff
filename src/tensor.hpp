@@ -42,7 +42,7 @@ public:
   // Returns the shape of the tensor.
   [[nodiscard]] auto shape() const -> const Shape & { return shape_; }
 
-  // Return a const reference to the element at the given index in
+  // Return a reference to the element at the given index in
   // multi-dimensional space.
   //
   // The index is a span of indices, one for each dimension of the tensor.
@@ -74,16 +74,6 @@ public:
       dimension_product *= shape_[i];
     }
     return data_.at(flat_index);
-  }
-
-  // Return a reference to the element at the given index in multi-dimensional
-  // space.
-  //
-  // The index is a span of indices, one for each dimension of the tensor.
-  // The number of dimensions in the index must match the number of dimensions
-  // in the shape. In other words, the index must be fully specified.
-  auto at(const std::span<const dimension_size_t> index) -> T & {
-    return const_cast<T &>(const_cast<const Tensor<T> *>(this)->at(index));
   }
 
   // Matrix multiply the tensor with another tensor.
