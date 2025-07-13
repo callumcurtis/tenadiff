@@ -80,13 +80,15 @@ public:
   }
 
   // Returns the strides of the shape.
-  [[nodiscard]] auto strides() const -> const Strides & { return strides_; }
+  [[nodiscard]] auto strides() const -> const std::vector<dimension_size_t> & {
+    return strides_;
+  }
 
 private:
   // The dimensions of the shape.
   std::vector<dimension_size_t> dimensions_;
   // The strides of the shape.
-  Strides strides_;
+  std::vector<dimension_size_t> strides_;
 
   // Update the strides of the shape in-place based on the dimensions.
   //
@@ -152,7 +154,9 @@ auto Shape::operator[](dimension_count_t index) const -> dimension_size_t {
 auto Shape::to_string() const -> std::string { return impl_->to_string(); }
 
 // Returns the strides of the shape.
-auto Shape::strides() const -> const Strides & { return impl_->strides(); }
+auto Shape::strides() const -> const std::vector<dimension_size_t> & {
+  return impl_->strides();
+}
 
 // Output the shape as a string.
 auto operator<<(std::ostream &ostream, const Shape &shape) -> std::ostream & {

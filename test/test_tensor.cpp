@@ -146,3 +146,116 @@ TEST_CASE(
   REQUIRE_THROWS_AS(a.matmul(b, a), std::invalid_argument);
   REQUIRE_THROWS_AS(a.matmul(b, b), std::invalid_argument);
 }
+
+TEST_CASE("broadcasting a tensor from 1x3 to 3x3") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{1, 3}),
+                std::vector<int>{1, 2, 3});
+  Tensor<int> b = a.broadcast(Shape(std::vector<dimension_size_t>{3, 3}));
+  REQUIRE(b.shape() == Shape(std::vector<dimension_size_t>{3, 3}));
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 0}) == 1);
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 1}) == 2);
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 2}) == 3);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 0}) == 1);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 1}) == 2);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 2}) == 3);
+  REQUIRE(b.at(std::vector<dimension_size_t>{2, 0}) == 1);
+  REQUIRE(b.at(std::vector<dimension_size_t>{2, 1}) == 2);
+  REQUIRE(b.at(std::vector<dimension_size_t>{2, 2}) == 3);
+}
+
+TEST_CASE("broadcasting a tensor from 2x1 to 2x3") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 1}),
+                std::vector<int>{1, 2});
+  Tensor<int> b = a.broadcast(Shape(std::vector<dimension_size_t>{2, 3}));
+  REQUIRE(b.shape() == Shape(std::vector<dimension_size_t>{2, 3}));
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 0}) == 1);
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 1}) == 1);
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 2}) == 1);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 0}) == 2);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 1}) == 2);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 2}) == 2);
+}
+
+TEST_CASE("broadcasting a tensor from 2x1x3 to 2x2x3") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 1, 3}),
+                std::vector<int>{1, 2, 3, 4, 5, 6});
+  Tensor<int> b = a.broadcast(Shape(std::vector<dimension_size_t>{2, 2, 3}));
+  REQUIRE(b.shape() == Shape(std::vector<dimension_size_t>{2, 2, 3}));
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 0, 0}) == 1);
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 0, 1}) == 2);
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 0, 2}) == 3);
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 1, 0}) == 1);
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 1, 1}) == 2);
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 1, 2}) == 3);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 0, 0}) == 4);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 0, 1}) == 5);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 0, 2}) == 6);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 1, 0}) == 4);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 1, 1}) == 5);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 1, 2}) == 6);
+}
+
+TEST_CASE("broadcasting a tensor from 1x3x1 to 2x3x3") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{1, 3, 1}),
+                std::vector<int>{1, 2, 3});
+  Tensor<int> b = a.broadcast(Shape(std::vector<dimension_size_t>{2, 3, 3}));
+  REQUIRE(b.shape() == Shape(std::vector<dimension_size_t>{2, 3, 3}));
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 0, 0}) == 1);
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 0, 1}) == 1);
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 0, 2}) == 1);
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 1, 0}) == 2);
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 1, 1}) == 2);
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 1, 2}) == 2);
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 2, 0}) == 3);
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 2, 1}) == 3);
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 2, 2}) == 3);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 0, 0}) == 1);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 0, 1}) == 1);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 0, 2}) == 1);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 1, 0}) == 2);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 1, 1}) == 2);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 1, 2}) == 2);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 2, 0}) == 3);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 2, 1}) == 3);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 2, 2}) == 3);
+}
+
+TEST_CASE("broadcasting a tensor from 1 to 8") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{1}), std::vector<int>{1});
+  Tensor<int> b = a.broadcast(Shape(std::vector<dimension_size_t>{8}));
+  REQUIRE(b.shape() == Shape(std::vector<dimension_size_t>{8}));
+  REQUIRE(b.at(std::vector<dimension_size_t>{0}) == 1);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1}) == 1);
+  REQUIRE(b.at(std::vector<dimension_size_t>{2}) == 1);
+  REQUIRE(b.at(std::vector<dimension_size_t>{3}) == 1);
+  REQUIRE(b.at(std::vector<dimension_size_t>{4}) == 1);
+  REQUIRE(b.at(std::vector<dimension_size_t>{5}) == 1);
+  REQUIRE(b.at(std::vector<dimension_size_t>{6}) == 1);
+  REQUIRE(b.at(std::vector<dimension_size_t>{7}) == 1);
+}
+
+TEST_CASE("broadcasting a tensor from 3x2 to 3x3 fails") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{3, 2}),
+                std::vector<int>(6));
+  REQUIRE_THROWS_AS(a.broadcast(Shape(std::vector<dimension_size_t>{3, 3})),
+                    std::invalid_argument);
+}
+
+TEST_CASE("broadcasting a tensor to the same shape is a copy") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 2}),
+                std::vector<int>{1, 2, 3, 4});
+  Tensor<int> b = a.broadcast(Shape(std::vector<dimension_size_t>{2, 2}));
+  REQUIRE(&b != &a);
+  REQUIRE(b.shape() == Shape(std::vector<dimension_size_t>{2, 2}));
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 0}) == 1);
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 1}) == 2);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 0}) == 3);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 1}) == 4);
+}
+
+TEST_CASE("broadcasting tensors to shape with different number of dimensions") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 1}),
+                std::vector<int>{1, 2});
+  REQUIRE_THROWS_AS(a.broadcast(Shape(std::vector<dimension_size_t>{2, 3, 1})),
+                    std::invalid_argument);
+}
