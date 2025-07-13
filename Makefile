@@ -21,7 +21,7 @@ verify:
 	find src test -type f \( -name "*.cpp" -o -name "*.hpp" \) | xargs --no-run-if-empty clang-format --dry-run --Werror
 	$(MAKE) generate-coverage
 	lcov --summary coverage/coverage.info --fail-under-lines 100
-	git diff --name-only HEAD | grep -E 'src/.*\.cpp$$|src/.*\.hpp$$' | xargs --no-run-if-empty -n 1 -P 8 clang-tidy -fix
+	git diff --name-only HEAD | grep -E 'src/.*\.cpp$$|src/.*\.hpp$$' | xargs --no-run-if-empty -n 1 -P 8 clang-tidy
 
 coverage: generate-coverage
 	xdg-open http://localhost:8080/index.html

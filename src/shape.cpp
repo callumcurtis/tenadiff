@@ -2,7 +2,10 @@
 
 #include <limits>
 #include <memory>
+#include <ostream>
+#include <sstream>
 #include <stdexcept>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -61,6 +64,20 @@ public:
     return dimensions_[index];
   }
 
+  // Returns the shape as a string.
+  [[nodiscard]] auto to_string() const -> std::string {
+    std::stringstream sstream;
+    sstream << "Shape(";
+    for (dimension_count_t i = 0; i < numdim(); ++i) {
+      sstream << at(i);
+      if (i < numdim() - 1) {
+        sstream << ", ";
+      }
+    }
+    sstream << ")";
+    return sstream.str();
+  }
+
 private:
   // The dimensions of the shape.
   std::vector<dimension_size_t> dimensions_;
@@ -108,4 +125,12 @@ auto Shape::at(dimension_count_t index) const -> dimension_size_t {
 // Returns the size of the given dimension.
 auto Shape::operator[](dimension_count_t index) const -> dimension_size_t {
   return impl_->operator[](index);
+}
+
+// Returns the shape as a string.
+auto Shape::to_string() const -> std::string { return impl_->to_string(); }
+
+// Output the shape as a string.
+auto operator<<(std::ostream &ostream, const Shape &shape) -> std::ostream & {
+  return ostream << shape.to_string();
 }

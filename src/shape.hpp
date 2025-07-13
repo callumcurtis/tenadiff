@@ -3,6 +3,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <ostream>
+#include <string>
 #include <vector>
 
 // The number of elements in a dimension.
@@ -47,7 +49,13 @@ public:
   [[nodiscard]] auto operator[](dimension_count_t index) const
       -> dimension_size_t;
 
+  // Returns the shape as a string.
+  [[nodiscard]] auto to_string() const -> std::string;
+
 private:
   class Impl;
   std::unique_ptr<Impl> impl_;
 };
+
+// Print the shape as a string.
+auto operator<<(std::ostream &ostream, const Shape &shape) -> std::ostream &;

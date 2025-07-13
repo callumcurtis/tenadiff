@@ -107,3 +107,15 @@ TEST_CASE("indexing a shape ") {
   REQUIRE(shape.at(1) == 17);
   REQUIRE(shape.at(2) == 23);
 }
+
+TEST_CASE("creating a string from a shape") {
+  Shape shape(std::vector<dimension_size_t>{10, 17, 23});
+  REQUIRE(shape.to_string() == "Shape(10, 17, 23)");
+}
+
+TEST_CASE("sending a shape to an ostream") {
+  Shape shape(std::vector<dimension_size_t>{10, 17, 23});
+  std::ostringstream oss;
+  oss << shape;
+  REQUIRE(oss.str() == "Shape(10, 17, 23)");
+}
