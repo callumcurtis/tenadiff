@@ -16,11 +16,12 @@ public:
 
   // Move the dimensions into the member.
   explicit Impl(std::vector<dimension_size_t> dimensions)
-      : dimensions_(std::move(dimensions)) {
+      : dimensions_(std::move(dimensions)), strides_(dimensions_.size()) {
     if (dimensions_.size() > std::numeric_limits<dimension_count_t>::max()) {
       throw std::invalid_argument(
           "The number of dimensions in the shape is too large.");
     }
+    update_strides();
   }
 
   // Returns the total number of elements in the tensor.
@@ -78,9 +79,29 @@ public:
     return sstream.str();
   }
 
+  // Returns the strides of the shape.
+  [[nodiscard]] auto strides() const -> const Strides & { return strides_; }
+
 private:
   // The dimensions of the shape.
   std::vector<dimension_size_t> dimensions_;
+  // The strides of the shape.
+  Strides strides_;
+
+  // Update the strides of the shape in-place based on the dimensions.
+  //
+  // The stride for a given dimension is the number of elements to skip in
+  // memory to reach the next element in that dimension, assuming row-major
+  // order. The stride can be calculated by taking the product of the sizes
+  // of all dimensions from the given dimension to the last dimension.
+  // The last dimension has a stride of 1, as it is contiguous in memory.
+  void update_strides() {
+    dimension_size_t dimension_product = 1;
+    for (dimension_count_t i = numdim(); i-- > 0;) {
+      strides_[i] = dimension_product;
+      dimension_product *= dimensions_[i];
+    }
+  }
 };
 
 // Rule of 5.
@@ -129,6 +150,9 @@ auto Shape::operator[](dimension_count_t index) const -> dimension_size_t {
 
 // Returns the shape as a string.
 auto Shape::to_string() const -> std::string { return impl_->to_string(); }
+
+// Returns the strides of the shape.
+auto Shape::strides() const -> const Strides & { return impl_->strides(); }
 
 // Output the shape as a string.
 auto operator<<(std::ostream &ostream, const Shape &shape) -> std::ostream & {

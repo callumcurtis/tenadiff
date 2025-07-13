@@ -59,19 +59,11 @@ public:
     // by the constructor.
     assert(shape_.numel() > 0);
     // Derive the flattened index from the multi-dimensional index.
-    // In row-major order, the last dimension is contiguous in memory.
-    // The index is calculated as:
-    // sum_{k=1}^d (product_{l=k+1}^d dimension_l) * index_k
-    // Where dimension_l is the size of the l-th dimension and index_k
-    // is the k-th element of the index. The sum will be accumulated into
-    // flat_index, which will contain the final result. The product will be
-    // accumulated into dimension_product. If we iterate over the dimensions in
-    // reverse order, we can accumulate the dimension_product as we go.
+    // Multiply each index by the corresponding stride and sum the results.
     dimension_size_t flat_index = 0;
-    dimension_size_t dimension_product = 1;
-    for (dimension_count_t i = shape_.numdim(); i-- > 0;) {
-      flat_index += index[i] * dimension_product;
-      dimension_product *= shape_[i];
+    const Strides &strides = shape_.strides();
+    for (dimension_count_t i = 0; i < shape_.numdim(); ++i) {
+      flat_index += index[i] * strides[i];
     }
     return data_.at(flat_index);
   }

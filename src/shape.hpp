@@ -13,6 +13,9 @@ using dimension_size_t = size_t;
 // The number of dimensions in a shape.
 using dimension_count_t = uint8_t;
 
+// The strides of a shape.
+using Strides = std::vector<dimension_size_t>;
+
 // Shape describes the dimensions of a tensor.
 class Shape {
 public:
@@ -51,6 +54,12 @@ public:
 
   // Returns the shape as a string.
   [[nodiscard]] auto to_string() const -> std::string;
+
+  // Returns the strides of the shape.
+  //
+  // The stride is the number of elements to skip in each dimension to reach
+  // the next element.
+  [[nodiscard]] auto strides() const -> const Strides &;
 
 private:
   class Impl;
