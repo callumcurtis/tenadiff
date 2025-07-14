@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <memory>
 #include <ostream>
 #include <string>
@@ -26,6 +27,9 @@ public:
 
   // No default constructor.
   Shape() = delete;
+
+  // Constructs a shape from an initializer list of dimensions.
+  Shape(std::initializer_list<dimension_size_t> dimensions);
 
   // Constructs a shape from a vector of dimensions.
   explicit Shape(std::vector<dimension_size_t> dimensions);

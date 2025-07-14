@@ -38,6 +38,12 @@ TEST_CASE("shape with three dimensions") {
   REQUIRE(shape.numdim() == 3);
 }
 
+TEST_CASE("shape from initializer list") {
+  Shape shape{10, 17, 23};
+  REQUIRE(shape.numel() == 10 * 17 * 23);
+  REQUIRE(shape.numdim() == 3);
+}
+
 TEST_CASE("shape copy construction") {
   Shape shape(std::vector<dimension_size_t>{10, 17, 23});
   Shape copy(shape);

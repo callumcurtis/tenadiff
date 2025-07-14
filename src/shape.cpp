@@ -1,5 +1,6 @@
 #include "shape.hpp"
 
+#include <initializer_list>
 #include <limits>
 #include <memory>
 #include <ostream>
@@ -14,7 +15,11 @@ public:
   // No default constructor.
   Impl() = delete;
 
-  // Move the dimensions into the member.
+  // Create a shape from an initializer list of dimensions.
+  Impl(std::initializer_list<dimension_size_t> dimensions)
+      : Impl(std::vector<dimension_size_t>(dimensions)) {}
+
+  // Create a shape from a vector of dimensions.
   explicit Impl(std::vector<dimension_size_t> dimensions)
       : dimensions_(std::move(dimensions)), strides_(dimensions_.size()) {
     if (dimensions_.size() > std::numeric_limits<dimension_count_t>::max()) {
@@ -120,7 +125,11 @@ auto Shape::operator=(const Shape &other) -> Shape & {
 Shape::Shape(Shape &&other) noexcept = default;
 auto Shape::operator=(Shape &&other) noexcept -> Shape & = default;
 
-// Construction requires a vector of dimensions.
+// Create a shape from an initializer list of dimensions.
+Shape::Shape(std::initializer_list<dimension_size_t> dimensions)
+    : impl_(std::make_unique<Impl>(dimensions)) {}
+
+// Create a shape from a vector of dimensions.
 Shape::Shape(std::vector<dimension_size_t> dimensions)
     : impl_(std::make_unique<Impl>(std::move(dimensions))) {}
 
