@@ -259,3 +259,34 @@ TEST_CASE("broadcasting tensors to shape with different number of dimensions") {
   REQUIRE_THROWS_AS(a.broadcast(Shape(std::vector<dimension_size_t>{2, 3, 1})),
                     std::invalid_argument);
 }
+
+TEST_CASE("adding two tensors with compatible dimensions") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 2}),
+                std::vector<int>{1, 2, 3, 4});
+  Tensor<int> b(Shape(std::vector<dimension_size_t>{2, 2}),
+                std::vector<int>{5, 6, 7, 8});
+  Tensor<int> c(Shape(std::vector<dimension_size_t>{2, 2}));
+  a.add(b, c);
+  REQUIRE(c.at(std::vector<dimension_size_t>{0, 0}) == 6);
+  REQUIRE(c.at(std::vector<dimension_size_t>{0, 1}) == 8);
+  REQUIRE(c.at(std::vector<dimension_size_t>{1, 0}) == 10);
+  REQUIRE(c.at(std::vector<dimension_size_t>{1, 1}) == 12);
+}
+
+TEST_CASE("adding two tensors with incompatible dimensions") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 2}),
+                std::vector<int>{1, 2, 3, 4});
+  Tensor<int> b(Shape(std::vector<dimension_size_t>{2, 3}),
+                std::vector<int>{5, 6, 7, 8, 9, 10});
+  Tensor<int> c(Shape(std::vector<dimension_size_t>{2, 2}));
+  REQUIRE_THROWS_AS(a.add(b, c), std::invalid_argument);
+}
+
+TEST_CASE("adding two tensors into an incompatible output tensor") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 2}),
+                std::vector<int>{1, 2, 3, 4});
+  Tensor<int> b(Shape(std::vector<dimension_size_t>{2, 2}),
+                std::vector<int>{5, 6, 7, 8});
+  Tensor<int> c(Shape(std::vector<dimension_size_t>{2, 3}));
+  REQUIRE_THROWS_AS(a.add(b, c), std::invalid_argument);
+}

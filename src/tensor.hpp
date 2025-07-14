@@ -119,6 +119,24 @@ public:
     return out;
   }
 
+  // Add the tensor with another tensor.
+  //
+  // Returns the output tensor to enable method chaining.
+  auto add(const Tensor &other, Tensor &out) const -> Tensor & {
+    if (shape_ != other.shape_) {
+      throw std::invalid_argument(
+          "The operand tensors must have the same shape.");
+    }
+    if (out.shape_ != shape_) {
+      throw std::invalid_argument(
+          "The output tensor must have the same shape as the operand tensors.");
+    }
+    for (dimension_size_t i = 0; i < shape_.numel(); ++i) {
+      out.data_[i] = data_[i] + other.data_[i];
+    }
+    return out;
+  }
+
   // Broadcast returns a new tensor by broadcasting the current tensor to the
   // target shape.
   //
