@@ -1,0 +1,95 @@
+#pragma once
+
+#include <stdexcept>
+
+#include "shape.hpp"
+#include "tensor.hpp"
+
+template <typename T> class Linear {
+public:
+  class Weights;
+  class Biases;
+
+  // No default constructor.
+  Linear() = delete;
+
+  // Constructs a linear layer with the given weights, biases, and batch size.
+  //
+  // The weights and biases must have compatible dimensions.
+  // The weights should be of size (input_size, output_size).
+  // The biases should be of size (1, output_size).
+  // The batch size is the number of examples in the input tensor
+  // during the forward pass.
+  explicit Linear(Linear::Weights weights, Linear::Biases biases,
+                  dimension_size_t batch_size)
+      : weights_(std::move(weights.tensor_)),
+        biases_(biases.tensor_.broadcast(
+            {batch_size, biases.tensor_.shape().numel()})),
+        matmul_out_(Tensor<T>(Shape{batch_size, weights_.shape()[1]})),
+        add_out_(Tensor<T>(Shape{batch_size, weights_.shape()[1]})) {
+    if (weights_.shape()[1] != biases_.shape()[1]) {
+      throw std::invalid_argument("The number of columns in the weights "
+                                  "must match the number of elements in "
+                                  "the biases.");
+    }
+  }
+
+  // Forward pass.
+  //
+  // The input must be of shape (batch_size, input_size).
+  // The output will be of shape (batch_size, output_size).
+  // The returned tensor will be modified in-place during each forward pass.
+  [[nodiscard]] auto operator()(const Tensor<T> &input) -> const Tensor<T> & {
+    return input.matmul(weights_, matmul_out_).add(biases_, add_out_);
+  }
+
+  // Weights is a wrapper around a tensor that represents the weights of a
+  // linear layer.
+  class Weights {
+    friend class Linear;
+
+  public:
+    // No default constructor.
+    Weights() = delete;
+
+    // Constructs a weights object with the given weights.
+    explicit Weights(Tensor<T> weights) : tensor_(std::move(weights)) {
+      if (tensor_.shape().numdim() != 2) {
+        throw std::invalid_argument("The weights must be a 2D tensor.");
+      }
+    }
+
+  private:
+    Tensor<T> tensor_;
+  };
+
+  // Biases is a wrapper around a tensor that represents the biases of a linear
+  // layer.
+  class Biases {
+    friend class Linear;
+
+  public:
+    // No default constructor.
+    Biases() = delete;
+
+    // Constructs a biases object with the given biases.
+    explicit Biases(Tensor<T> biases) : tensor_(std::move(biases)) {
+      if (tensor_.shape().numdim() != 2 || tensor_.shape()[0] != 1) {
+        throw std::invalid_argument(
+            "The biases must be a 2D tensor with a single row.");
+      }
+    }
+
+  private:
+    Tensor<T> tensor_;
+  };
+
+private:
+  // Weights have shape (input_size, output_size).
+  Tensor<T> weights_;
+  // Biases have shape (batch_size, output_size).
+  Tensor<T> biases_;
+  // Tensors to store the outputs of the tensor operations.
+  Tensor<T> matmul_out_;
+  Tensor<T> add_out_;
+};

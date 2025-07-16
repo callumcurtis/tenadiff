@@ -3,6 +3,7 @@ find_package(Catch2 3 REQUIRED)
 add_executable(test
   test_shape.cpp
   test_tensor.cpp
+  test_linear.cpp
 )
 
 target_include_directories(test
