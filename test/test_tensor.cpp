@@ -290,3 +290,45 @@ TEST_CASE("adding two tensors into an incompatible output tensor") {
   Tensor<int> c(Shape(std::vector<dimension_size_t>{2, 3}));
   REQUIRE_THROWS_AS(a.add(b, c), std::invalid_argument);
 }
+
+TEST_CASE("transpose a square-ish 2D tensor") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{4, 3}),
+                std::vector<int>{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12});
+  Tensor<int> b = a.transpose();
+  REQUIRE(b.shape() == Shape(std::vector<dimension_size_t>{3, 4}));
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 0}) == 1);
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 1}) == 4);
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 2}) == 7);
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 3}) == 10);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 0}) == 2);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 1}) == 5);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 2}) == 8);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 3}) == 11);
+  REQUIRE(b.at(std::vector<dimension_size_t>{2, 0}) == 3);
+  REQUIRE(b.at(std::vector<dimension_size_t>{2, 1}) == 6);
+  REQUIRE(b.at(std::vector<dimension_size_t>{2, 2}) == 9);
+  REQUIRE(b.at(std::vector<dimension_size_t>{2, 3}) == 12);
+}
+
+TEST_CASE("transpose a tall 2D tensor") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{4, 1}),
+                std::vector<int>{1, 2, 3, 4});
+  Tensor<int> b = a.transpose();
+  REQUIRE(b.shape() == Shape(std::vector<dimension_size_t>{1, 4}));
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 0}) == 1);
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 1}) == 2);
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 2}) == 3);
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 3}) == 4);
+}
+
+TEST_CASE("transpose a 1D tensor") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{2}),
+                std::vector<int>{1, 2});
+  REQUIRE_THROWS_AS(a.transpose(), std::invalid_argument);
+}
+
+TEST_CASE("transpose a 3D tensor") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 1, 3}),
+                std::vector<int>{1, 2, 3, 4, 5, 6});
+  REQUIRE_THROWS_AS(a.transpose(), std::invalid_argument);
+}

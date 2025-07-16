@@ -207,6 +207,27 @@ public:
     return target;
   }
 
+  // Create a new tensor containing the transpose of the current tensor.
+  //
+  // The current tensor must be 2-dimensional.
+  //
+  // TODO: instead of returning a new tensor, return a view of the current
+  // tensor. This would require separating tensor storage from the view, and
+  // storing the strides with the view rather than the shape.
+  [[nodiscard]] auto transpose() const -> Tensor {
+    if (shape_.numdim() != 2) {
+      throw std::invalid_argument("The tensor must be 2-dimensional.");
+    }
+    Tensor<T> transposed(
+        Shape(std::vector<dimension_size_t>{shape_[1], shape_[0]}));
+    for (dimension_size_t i = 0; i < shape_.numel(); ++i) {
+      const dimension_size_t row = i / shape_[1];
+      const dimension_size_t col = i % shape_[1];
+      transposed.data_[(col * shape_[0]) + row] = data_[i];
+    }
+    return transposed;
+  }
+
 private:
   Shape shape_;
   std::vector<T> data_;
