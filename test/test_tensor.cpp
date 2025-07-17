@@ -294,7 +294,8 @@ TEST_CASE("adding two tensors into an incompatible output tensor") {
 TEST_CASE("transpose a square-ish 2D tensor") {
   Tensor<int> a(Shape(std::vector<dimension_size_t>{4, 3}),
                 std::vector<int>{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12});
-  Tensor<int> b = a.transpose();
+  Tensor<int> b(Shape(std::vector<dimension_size_t>{3, 4}));
+  a.transpose(b);
   REQUIRE(b.shape() == Shape(std::vector<dimension_size_t>{3, 4}));
   REQUIRE(b.at(std::vector<dimension_size_t>{0, 0}) == 1);
   REQUIRE(b.at(std::vector<dimension_size_t>{0, 1}) == 4);
@@ -313,7 +314,8 @@ TEST_CASE("transpose a square-ish 2D tensor") {
 TEST_CASE("transpose a tall 2D tensor") {
   Tensor<int> a(Shape(std::vector<dimension_size_t>{4, 1}),
                 std::vector<int>{1, 2, 3, 4});
-  Tensor<int> b = a.transpose();
+  Tensor<int> b(Shape(std::vector<dimension_size_t>{1, 4}));
+  a.transpose(b);
   REQUIRE(b.shape() == Shape(std::vector<dimension_size_t>{1, 4}));
   REQUIRE(b.at(std::vector<dimension_size_t>{0, 0}) == 1);
   REQUIRE(b.at(std::vector<dimension_size_t>{0, 1}) == 2);
@@ -324,11 +326,20 @@ TEST_CASE("transpose a tall 2D tensor") {
 TEST_CASE("transpose a 1D tensor") {
   Tensor<int> a(Shape(std::vector<dimension_size_t>{2}),
                 std::vector<int>{1, 2});
-  REQUIRE_THROWS_AS(a.transpose(), std::invalid_argument);
+  Tensor<int> b(Shape(std::vector<dimension_size_t>{2}));
+  REQUIRE_THROWS_AS(a.transpose(b), std::invalid_argument);
 }
 
 TEST_CASE("transpose a 3D tensor") {
   Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 1, 3}),
                 std::vector<int>{1, 2, 3, 4, 5, 6});
-  REQUIRE_THROWS_AS(a.transpose(), std::invalid_argument);
+  Tensor<int> b(Shape(std::vector<dimension_size_t>{3, 1, 2}));
+  REQUIRE_THROWS_AS(a.transpose(b), std::invalid_argument);
+}
+
+TEST_CASE("transpose a tensor into an incompatible output tensor") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 2}),
+                std::vector<int>{1, 2, 3, 4});
+  Tensor<int> b(Shape(std::vector<dimension_size_t>{3, 2}));
+  REQUIRE_THROWS_AS(a.transpose(b), std::invalid_argument);
 }

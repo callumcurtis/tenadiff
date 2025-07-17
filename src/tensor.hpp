@@ -70,7 +70,8 @@ public:
     return data_.at(flat_index);
   }
 
-  // Matrix multiply the tensor with another tensor.
+  // Matrix multiply the tensor with another tensor and store the result in an
+  // output tensor.
   //
   // Returns the output tensor to enable method chaining.
   auto matmul(const Tensor &other, Tensor &out) const -> Tensor & {
@@ -119,7 +120,8 @@ public:
     return out;
   }
 
-  // Add the tensor with another tensor.
+  // Add the tensor with another tensor and store the result in an output
+  // tensor.
   //
   // Returns the output tensor to enable method chaining.
   auto add(const Tensor &other, Tensor &out) const -> Tensor & {
@@ -207,25 +209,35 @@ public:
     return target;
   }
 
-  // Create a new tensor containing the transpose of the current tensor.
+  // Transpose the tensor and store the result in an output tensor.
   //
-  // The current tensor must be 2-dimensional.
+  // The current tensor must be 2-dimensional. The output tensor
+  // must have the correct shape to store the transposed elements.
   //
-  // TODO: instead of returning a new tensor, return a view of the current
-  // tensor. This would require separating tensor storage from the view, and
-  // storing the strides with the view rather than the shape.
-  [[nodiscard]] auto transpose() const -> Tensor {
+  // Returns the output tensor to enable method chaining.
+  //
+  // TODO: instead of copying to a different tensor, return a view of the
+  // current tensor. This would require separating tensor storage from the
+  // view, and storing the strides with the view rather than the shape.
+  [[nodiscard]] auto transpose(Tensor &out) const -> Tensor & {
     if (shape_.numdim() != 2) {
-      throw std::invalid_argument("The tensor must be 2-dimensional.");
+      throw std::invalid_argument("The source tensor must be 2-dimensional.");
     }
-    Tensor<T> transposed(
-        Shape(std::vector<dimension_size_t>{shape_[1], shape_[0]}));
+    if (out.shape_[0] != shape_[1] || out.shape_[1] != shape_[0]) {
+      throw std::invalid_argument(
+          "The output tensor must have the correct shape to store the "
+          "transposed elements: received " +
+          out.shape_.to_string() + ", expected " +
+          Shape(std::vector<dimension_size_t>{shape_[1], shape_[0]})
+              .to_string() +
+          ".");
+    }
     for (dimension_size_t i = 0; i < shape_.numel(); ++i) {
       const dimension_size_t row = i / shape_[1];
       const dimension_size_t col = i % shape_[1];
-      transposed.data_[(col * shape_[0]) + row] = data_[i];
+      out.data_[(col * shape_[0]) + row] = data_[i];
     }
-    return transposed;
+    return out;
   }
 
 private:
