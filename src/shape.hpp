@@ -56,12 +56,6 @@ public:
   // Returns the shape as a string.
   [[nodiscard]] auto to_string() const -> std::string;
 
-  // Returns the strides of the shape.
-  //
-  // The stride is the number of elements to skip in each dimension to reach
-  // the next element.
-  [[nodiscard]] auto strides() const -> const std::vector<dimension_size_t> &;
-
 private:
   class Impl;
   std::unique_ptr<Impl> impl_;

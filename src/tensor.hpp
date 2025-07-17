@@ -21,17 +21,10 @@ public:
   // No default constructor.
   Tensor() = delete;
 
-  // Constructs a tensor with the given shape.
-  explicit Tensor(Shape shape)
-      : shape_(std::move(shape)), data_(shape_.numel()) {
-    if (shape_.numel() == 0) {
-      throw std::invalid_argument("The tensor is empty.");
-    }
-  }
-
   // Constructs a tensor with the given shape and data.
   Tensor(Shape shape, std::vector<T> data)
-      : shape_(std::move(shape)), data_(std::move(data)) {
+      : shape_(std::move(shape)), data_(std::move(data)),
+        strides_(shape_.numdim()) {
     if (shape_.numel() == 0) {
       throw std::invalid_argument("The tensor is empty.");
     }
@@ -39,7 +32,18 @@ public:
       throw std::invalid_argument("The size of the data does not match the "
                                   "shape of the tensor.");
     }
+
+    // Compute the strides for the tensor.
+    dimension_size_t dimension_product = 1;
+    for (dimension_count_t i = shape_.numdim(); i-- > 0;) {
+      strides_[i] = dimension_product;
+      dimension_product *= shape_[i];
+    }
   }
+
+  // Constructs a tensor with the given shape.
+  explicit Tensor(Shape shape)
+      : Tensor(std::move(shape), std::vector<T>(shape.numel())) {}
 
   // Returns the shape of the tensor.
   [[nodiscard]] auto shape() const -> const Shape & { return shape_; }
@@ -63,9 +67,8 @@ public:
     // Derive the flattened index from the multi-dimensional index.
     // Multiply each index by the corresponding stride and sum the results.
     dimension_size_t flat_index = 0;
-    const std::vector<dimension_size_t> &strides = shape_.strides();
     for (dimension_count_t i = 0; i < shape_.numdim(); ++i) {
-      flat_index += index[i] * strides[i];
+      flat_index += index[i] * strides_[i];
     }
     return data_.at(flat_index);
   }
@@ -184,7 +187,6 @@ public:
 
     Tensor<T> target(shape);
     std::vector<dimension_size_t> target_idx(shape.numdim(), 0);
-    const std::vector<dimension_size_t> &source_strides = shape_.strides();
     dimension_size_t flat_source_idx = 0;
 
     // TODO: iterate over the source tensor for better cache locality.
@@ -194,14 +196,14 @@ public:
 
       for (dimension_count_t dim_idx = shape.numdim(); dim_idx-- > 0;) {
         if (shape_[dim_idx] != 1) {
-          flat_source_idx += source_strides[dim_idx];
+          flat_source_idx += strides_[dim_idx];
         }
         target_idx[dim_idx]++;
         if (target_idx[dim_idx] < shape[dim_idx]) {
           break;
         }
         if (shape_[dim_idx] != 1) {
-          flat_source_idx -= target_idx[dim_idx] * source_strides[dim_idx];
+          flat_source_idx -= target_idx[dim_idx] * strides_[dim_idx];
         }
         target_idx[dim_idx] = 0;
       }
@@ -218,8 +220,8 @@ public:
   //
   // TODO: instead of copying to a different tensor, return a view of the
   // current tensor. This would require separating tensor storage from the
-  // view, and storing the strides with the view rather than the shape.
-  [[nodiscard]] auto transpose(Tensor &out) const -> Tensor & {
+  // view.
+  auto transpose(Tensor &out) const -> Tensor & {
     if (shape_.numdim() != 2) {
       throw std::invalid_argument("The source tensor must be 2-dimensional.");
     }
@@ -243,4 +245,10 @@ public:
 private:
   Shape shape_;
   std::vector<T> data_;
+  // The stride for a given dimension is the number of elements to skip in
+  // memory to reach the next element in that dimension, assuming row-major
+  // order. The stride can be calculated by taking the product of the sizes
+  // of all dimensions from the given dimension to the last dimension.
+  // The last dimension has a stride of 1, as it is contiguous in memory.
+  std::vector<dimension_size_t> strides_;
 };

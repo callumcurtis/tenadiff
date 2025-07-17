@@ -125,8 +125,3 @@ TEST_CASE("sending a shape to an ostream") {
   oss << shape;
   REQUIRE(oss.str() == "Shape(10, 17, 23)");
 }
-
-TEST_CASE("shape strides") {
-  Shape shape(std::vector<dimension_size_t>{10, 17, 23});
-  REQUIRE(shape.strides() == std::vector<dimension_size_t>{17 * 23, 23, 1});
-}
