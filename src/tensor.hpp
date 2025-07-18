@@ -198,7 +198,7 @@ public:
         if (shape_[dim_idx] != 1) {
           flat_source_idx += strides_[dim_idx];
         }
-        target_idx[dim_idx]++;
+        ++target_idx[dim_idx];
         if (target_idx[dim_idx] < shape[dim_idx]) {
           break;
         }
@@ -238,6 +238,23 @@ public:
       const dimension_size_t row = i / shape_[1];
       const dimension_size_t col = i % shape_[1];
       out.data_[(col * shape_[0]) + row] = data_[i];
+    }
+    return out;
+  }
+
+  // Apply the ReLU function element-wise to the tensor and store the result
+  // in an output tensor.
+  //
+  // The output tensor must have the same shape as the current tensor.
+  //
+  // Returns the output tensor to enable method chaining.
+  auto relu(Tensor &out) const -> Tensor & {
+    if (shape_ != out.shape_) {
+      throw std::invalid_argument(
+          "The output tensor must have the same shape as the current tensor.");
+    }
+    for (dimension_size_t i = 0; i < shape_.numel(); ++i) {
+      out.data_[i] = std::max(T(0), data_[i]);
     }
     return out;
   }

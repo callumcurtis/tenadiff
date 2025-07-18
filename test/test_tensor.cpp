@@ -343,3 +343,22 @@ TEST_CASE("transpose a tensor into an incompatible output tensor") {
   Tensor<int> b(Shape(std::vector<dimension_size_t>{3, 2}));
   REQUIRE_THROWS_AS(a.transpose(b), std::invalid_argument);
 }
+
+TEST_CASE("applying the ReLU function to a tensor into an incompatible output "
+          "tensor") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 2}),
+                std::vector<int>{1, 2, 3, 4});
+  Tensor<int> b(Shape(std::vector<dimension_size_t>{3, 2}));
+  REQUIRE_THROWS_AS(a.relu(b), std::invalid_argument);
+}
+
+TEST_CASE("applying the ReLU function to a tensor") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 2}),
+                std::vector<int>{1, -2, 3, -4});
+  Tensor<int> b(Shape(std::vector<dimension_size_t>{2, 2}));
+  a.relu(b);
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 0}) == 1);
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 1}) == 0);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 0}) == 3);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 1}) == 0);
+}
