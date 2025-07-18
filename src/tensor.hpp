@@ -3,6 +3,7 @@
 #include "shape.hpp"
 
 #include <cassert>
+#include <cmath>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -84,7 +85,7 @@ public:
                                   "input tensors.");
     }
     // Both tensors must be 2-dimensional.
-    // TODO: allow tensors of greater dimensionality.
+    // TODO: allow tensors with greater than 2 dimensions.
     if (shape_.numdim() != 2 || other.shape().numdim() != 2) {
       throw std::invalid_argument("The tensors must be 2-dimensional.");
     }
@@ -255,6 +256,58 @@ public:
     }
     for (dimension_size_t i = 0; i < shape_.numel(); ++i) {
       out.data_[i] = std::max(T(0), data_[i]);
+    }
+    return out;
+  }
+
+  // Apply the softmax function over the given dimension of the tensor and
+  // store the result in an output tensor.
+  //
+  // Every slice along the given dimension will sum to 1 in the output tensor.
+  // If the first dimension of a 2-dimensional tensor is specified (dim=0):
+  //   sum(out[:,i]) == 1 for i in 0..shape_[1]
+  // If the second dimension of a 2-dimensional tensor is specified (dim=1):
+  //   sum(out[i,:]) == 1 for i in 0..shape_[0]
+  //
+  // The output tensor must have the same shape as the current tensor.
+  //
+  // Returns the output tensor to enable method chaining.
+  auto softmax(const dimension_count_t dim, Tensor &out) const -> Tensor & {
+    if (shape_ != out.shape_) {
+      throw std::invalid_argument(
+          "The output tensor must have the same shape as the current tensor.");
+    }
+    // Both tensors must be 2-dimensional.
+    // TODO: allow tensors with greater than 2 dimensions.
+    if (shape_.numdim() != 2) {
+      throw std::invalid_argument("The tensor must be 2-dimensional.");
+    }
+    if (dim >= shape_.numdim()) {
+      throw std::invalid_argument("The dimension must exist in the shape.");
+    }
+
+    const dimension_size_t fixed_dim = 1 - dim;
+    const dimension_size_t varying_dim = dim;
+
+    for (dimension_size_t flat_fixed_idx = 0;
+         flat_fixed_idx < shape_[fixed_dim]; ++flat_fixed_idx) {
+      T exp_sum = T(0);
+      for (dimension_size_t flat_varying_idx = 0;
+           flat_varying_idx < shape_[varying_dim]; ++flat_varying_idx) {
+        const dimension_size_t flat_idx =
+            (flat_fixed_idx * strides_[fixed_dim]) +
+            (flat_varying_idx * strides_[varying_dim]);
+        const T exp = std::exp(data_[flat_idx]);
+        exp_sum += exp;
+        out.data_[flat_idx] = exp;
+      }
+      for (dimension_size_t flat_varying_idx = 0;
+           flat_varying_idx < shape_[varying_dim]; ++flat_varying_idx) {
+        const dimension_size_t flat_idx =
+            (flat_fixed_idx * strides_[fixed_dim]) +
+            (flat_varying_idx * strides_[varying_dim]);
+        out.data_[flat_idx] /= exp_sum;
+      }
     }
     return out;
   }

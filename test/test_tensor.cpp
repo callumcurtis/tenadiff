@@ -1,4 +1,5 @@
 #include <catch2/catch_all.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include "shape.hpp"
 #include "tensor.hpp"
@@ -361,4 +362,211 @@ TEST_CASE("applying the ReLU function to a tensor") {
   REQUIRE(b.at(std::vector<dimension_size_t>{0, 1}) == 0);
   REQUIRE(b.at(std::vector<dimension_size_t>{1, 0}) == 3);
   REQUIRE(b.at(std::vector<dimension_size_t>{1, 1}) == 0);
+}
+
+TEST_CASE("applying the softmax function to a tensor into an incompatible "
+          "output tensor") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 2}),
+                std::vector<int>{1, 2, 3, 4});
+  Tensor<int> b(Shape(std::vector<dimension_size_t>{3, 2}));
+  REQUIRE_THROWS_AS(a.softmax(0, b), std::invalid_argument);
+}
+
+TEST_CASE("applying the softmax function to a 1D tensor") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{2}),
+                std::vector<int>{1, 2});
+  Tensor<int> b(Shape(std::vector<dimension_size_t>{2}));
+  REQUIRE_THROWS_AS(a.softmax(0, b), std::invalid_argument);
+}
+
+TEST_CASE("applying the softmax function to a 3D tensor") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 1, 3}),
+                std::vector<int>{1, 2, 3, 4, 5, 6});
+  Tensor<int> b(Shape(std::vector<dimension_size_t>{2, 1, 3}));
+  REQUIRE_THROWS_AS(a.softmax(0, b), std::invalid_argument);
+}
+
+TEST_CASE("applying the softmax function to an invalid dimension") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 2}),
+                std::vector<int>{1, 2, 3, 4});
+  Tensor<int> b(Shape(std::vector<dimension_size_t>{2, 2}));
+  REQUIRE_THROWS_AS(a.softmax(2, b), std::invalid_argument);
+}
+
+TEST_CASE(
+    "applying the softmax function to a 1x3 tensor along the first dimension") {
+  Tensor<double> a(Shape(std::vector<dimension_size_t>{1, 3}),
+                   std::vector<double>{1, 2, 3});
+  Tensor<double> b(Shape(std::vector<dimension_size_t>{1, 3}));
+  a.softmax(0, b);
+  const double margin = 1e-6;
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{0, 0}),
+               Catch::Matchers::WithinAbs(1.0, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{0, 1}),
+               Catch::Matchers::WithinAbs(1.0, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{0, 2}),
+               Catch::Matchers::WithinAbs(1.0, margin));
+}
+
+TEST_CASE("applying the softmax function to a 1x3 tensor along the second "
+          "dimension") {
+  Tensor<double> a(Shape(std::vector<dimension_size_t>{1, 3}),
+                   std::vector<double>{1, 2, 3});
+  Tensor<double> b(Shape(std::vector<dimension_size_t>{1, 3}));
+  a.softmax(1, b);
+  const double margin = 1e-6;
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{0, 0}),
+               Catch::Matchers::WithinAbs(0.09003057330846786, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{0, 1}),
+               Catch::Matchers::WithinAbs(0.2447284758090973, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{0, 2}),
+               Catch::Matchers::WithinAbs(0.6652409434318542, margin));
+}
+
+TEST_CASE(
+    "applying the softmax function to a 3x1 tensor along the first dimension") {
+  Tensor<double> a(Shape(std::vector<dimension_size_t>{3, 1}),
+                   std::vector<double>{1, 2, 3});
+  Tensor<double> b(Shape(std::vector<dimension_size_t>{3, 1}));
+  a.softmax(0, b);
+  const double margin = 1e-6;
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{0, 0}),
+               Catch::Matchers::WithinAbs(0.09003057330846786, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{1, 0}),
+               Catch::Matchers::WithinAbs(0.2447284758090973, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{2, 0}),
+               Catch::Matchers::WithinAbs(0.6652409434318542, margin));
+}
+
+TEST_CASE("applying the softmax function to a 3x1 tensor along the second "
+          "dimension") {
+  Tensor<double> a(Shape(std::vector<dimension_size_t>{3, 1}),
+                   std::vector<double>{1, 2, 3});
+  Tensor<double> b(Shape(std::vector<dimension_size_t>{3, 1}));
+  a.softmax(1, b);
+  const double margin = 1e-6;
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{0, 0}),
+               Catch::Matchers::WithinAbs(1.0, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{1, 0}),
+               Catch::Matchers::WithinAbs(1.0, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{2, 0}),
+               Catch::Matchers::WithinAbs(1.0, margin));
+}
+
+TEST_CASE(
+    "applying the softmax function to a 4x6 tensor along the first dimension") {
+  Tensor<double> a(Shape(std::vector<dimension_size_t>{4, 6}),
+                   std::vector<double>{1,  2,  3,  4,  -6,  8,  7,  2,
+                                       9,  13, -5, 1,  0,   9,  15, -4,
+                                       17, 5,  -6, 12, -16, 20, 16, -2});
+  Tensor<double> b(Shape(std::vector<dimension_size_t>{4, 6}));
+  a.softmax(0, b);
+  const double margin = 1e-6;
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{0, 0}),
+               Catch::Matchers::WithinAbs(0.0024703708477318287, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{0, 1}),
+               Catch::Matchers::WithinAbs(4.324305700720288e-05, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{0, 2}),
+               Catch::Matchers::WithinAbs(6.128982477093814e-06, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{0, 3}),
+               Catch::Matchers::WithinAbs(1.1243264452787116e-07, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{0, 4}),
+               Catch::Matchers::WithinAbs(7.502035104245408e-11, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{0, 5}),
+               Catch::Matchers::WithinAbs(0.9517063498497009, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{1, 0}),
+               Catch::Matchers::WithinAbs(0.9966186285018921, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{1, 1}),
+               Catch::Matchers::WithinAbs(4.324305700720288e-05, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{1, 2}),
+               Catch::Matchers::WithinAbs(0.0024726081173866987, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{1, 3}),
+               Catch::Matchers::WithinAbs(0.0009110511164180934, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{1, 4}),
+               Catch::Matchers::WithinAbs(2.0392647293032695e-10, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{1, 5}),
+               Catch::Matchers::WithinAbs(0.0008678438607603312, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{2, 0}),
+               Catch::Matchers::WithinAbs(0.0009087985963560641, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{2, 1}),
+               Catch::Matchers::WithinAbs(0.04742176830768585, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{2, 2}),
+               Catch::Matchers::WithinAbs(0.9975212216377258, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{2, 3}),
+               Catch::Matchers::WithinAbs(3.771694762066957e-11, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{2, 4}),
+               Catch::Matchers::WithinAbs(0.7310585975646973, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{2, 5}),
+               Catch::Matchers::WithinAbs(0.047382667660713196, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{3, 0}),
+               Catch::Matchers::WithinAbs(2.252686499559786e-06, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{3, 1}),
+               Catch::Matchers::WithinAbs(0.9524917006492615, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{3, 2}),
+               Catch::Matchers::WithinAbs(3.4339440741892185e-14, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{3, 3}),
+               Catch::Matchers::WithinAbs(0.9990888833999634, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{3, 4}),
+               Catch::Matchers::WithinAbs(0.2689414322376251, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{3, 5}),
+               Catch::Matchers::WithinAbs(4.320740117691457e-05, margin));
+}
+
+TEST_CASE("applying the softmax function to a 4x6 tensor along the second "
+          "dimension") {
+  Tensor<double> a(Shape(std::vector<dimension_size_t>{4, 6}),
+                   std::vector<double>{1,  2,  3,  4,  -6,  8,  7,  2,
+                                       9,  13, -5, 1,  0,   9,  15, -4,
+                                       17, 5,  -6, 12, -16, 20, 16, -2});
+  Tensor<double> b(Shape(std::vector<dimension_size_t>{4, 6}));
+  a.softmax(1, b);
+  const double margin = 1e-6;
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{0, 0}),
+               Catch::Matchers::WithinAbs(0.0008866608841344714, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{0, 1}),
+               Catch::Matchers::WithinAbs(0.0024101941380649805, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{0, 2}),
+               Catch::Matchers::WithinAbs(0.006551587022840977, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{0, 3}),
+               Catch::Matchers::WithinAbs(0.017809059470891953, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{0, 4}),
+               Catch::Matchers::WithinAbs(8.085300464699685e-07, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{0, 5}),
+               Catch::Matchers::WithinAbs(0.9723417162895203, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{1, 0}),
+               Catch::Matchers::WithinAbs(0.0024282035883516073, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{1, 1}),
+               Catch::Matchers::WithinAbs(1.6361105735995807e-05, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{1, 2}),
+               Catch::Matchers::WithinAbs(0.01794213242828846, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{1, 3}),
+               Catch::Matchers::WithinAbs(0.9796072244644165, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{1, 4}),
+               Catch::Matchers::WithinAbs(1.491939727316094e-08, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{1, 5}),
+               Catch::Matchers::WithinAbs(6.018914973537903e-06, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{2, 0}),
+               Catch::Matchers::WithinAbs(3.645347845804281e-08, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{2, 1}),
+               Catch::Matchers::WithinAbs(0.00029538560193032026, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{2, 2}),
+               Catch::Matchers::WithinAbs(0.11916705965995789, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{2, 3}),
+               Catch::Matchers::WithinAbs(6.676687536177894e-10, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{2, 4}),
+               Catch::Matchers::WithinAbs(0.8805320858955383, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{2, 5}),
+               Catch::Matchers::WithinAbs(5.410176072473405e-06, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{3, 0}),
+               Catch::Matchers::WithinAbs(5.015543102365738e-12, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{3, 1}),
+               Catch::Matchers::WithinAbs(0.00032932040630839765, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{3, 2}),
+               Catch::Matchers::WithinAbs(2.277052996417522e-16, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{3, 3}),
+               Catch::Matchers::WithinAbs(0.9816903471946716, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{3, 4}),
+               Catch::Matchers::WithinAbs(0.017980286851525307, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{3, 5}),
+               Catch::Matchers::WithinAbs(2.738393956036589e-10, margin));
 }
