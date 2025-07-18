@@ -23,6 +23,8 @@
             python313
             llvmPackages_20.clang-tools
             lcov
+            python313Packages.numpy
+            python313Packages.torch
           ];
         };
       }
