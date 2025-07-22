@@ -329,6 +329,27 @@ public:
     return out;
   }
 
+  // Element-wise multiply the tensor with another tensor and store the result
+  // in an output tensor.
+  //
+  // The operand and output tensors must have the same shape.
+  //
+  // Returns the output tensor to enable method chaining.
+  auto mul(const Tensor &other, Tensor &out) const -> Tensor & {
+    if (shape_ != other.shape_) {
+      throw std::invalid_argument(
+          "The operand tensors must have the same shape.");
+    }
+    if (out.shape_ != shape_) {
+      throw std::invalid_argument(
+          "The output tensor must have the same shape as the operand tensors.");
+    }
+    for (dimension_size_t i = 0; i < shape_.numel(); ++i) {
+      out.data_[i] = data_[i] * other.data_[i];
+    }
+    return out;
+  }
+
 private:
   Shape shape_;
   std::vector<T> data_;

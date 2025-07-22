@@ -602,3 +602,46 @@ TEST_CASE("applying the log function to a tensor") {
   REQUIRE_THAT(b.at(std::vector<dimension_size_t>{1, 3}),
                Catch::Matchers::WithinAbs(2.079441547393799, margin));
 }
+
+TEST_CASE(
+    "applying the multiply function to a tensor into an incompatible output "
+    "tensor") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 2}));
+  Tensor<int> b(Shape(std::vector<dimension_size_t>{2, 2}));
+  Tensor<int> c(Shape(std::vector<dimension_size_t>{3, 2}));
+  REQUIRE_THROWS_AS(a.mul(b, c), std::invalid_argument);
+}
+
+TEST_CASE(
+    "applying the multiply function to a tensor with an incompatible shape") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 2}));
+  Tensor<int> b(Shape(std::vector<dimension_size_t>{3, 2}));
+  Tensor<int> c(Shape(std::vector<dimension_size_t>{2, 2}));
+  REQUIRE_THROWS_AS(a.mul(b, c), std::invalid_argument);
+}
+
+TEST_CASE("applying the multiply function to a tensor") {
+  Tensor<double> a(Shape(std::vector<dimension_size_t>{2, 4}),
+                   std::vector<double>{1, 2, 3, 4, 5, 6, 7, 8});
+  Tensor<double> b(Shape(std::vector<dimension_size_t>{2, 4}),
+                   std::vector<double>{3, 4, -3, 2, 1, 0, 5, -6});
+  Tensor<double> c(Shape(std::vector<dimension_size_t>{2, 4}));
+  a.mul(b, c);
+  const double margin = 1e-6;
+  REQUIRE_THAT(c.at(std::vector<dimension_size_t>{0, 0}),
+               Catch::Matchers::WithinAbs(3, margin));
+  REQUIRE_THAT(c.at(std::vector<dimension_size_t>{0, 1}),
+               Catch::Matchers::WithinAbs(8, margin));
+  REQUIRE_THAT(c.at(std::vector<dimension_size_t>{0, 2}),
+               Catch::Matchers::WithinAbs(-9, margin));
+  REQUIRE_THAT(c.at(std::vector<dimension_size_t>{0, 3}),
+               Catch::Matchers::WithinAbs(8, margin));
+  REQUIRE_THAT(c.at(std::vector<dimension_size_t>{1, 0}),
+               Catch::Matchers::WithinAbs(5, margin));
+  REQUIRE_THAT(c.at(std::vector<dimension_size_t>{1, 1}),
+               Catch::Matchers::WithinAbs(0, margin));
+  REQUIRE_THAT(c.at(std::vector<dimension_size_t>{1, 2}),
+               Catch::Matchers::WithinAbs(35, margin));
+  REQUIRE_THAT(c.at(std::vector<dimension_size_t>{1, 3}),
+               Catch::Matchers::WithinAbs(-48, margin));
+}
