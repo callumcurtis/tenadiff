@@ -570,3 +570,35 @@ TEST_CASE("applying the softmax function to a 4x6 tensor along the second "
   REQUIRE_THAT(b.at(std::vector<dimension_size_t>{3, 5}),
                Catch::Matchers::WithinAbs(2.738393956036589e-10, margin));
 }
+
+TEST_CASE("applying the log function to a tensor into an incompatible output "
+          "tensor") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 2}),
+                std::vector<int>{1, 2, 3, 4});
+  Tensor<int> b(Shape(std::vector<dimension_size_t>{3, 2}));
+  REQUIRE_THROWS_AS(a.log(b), std::invalid_argument);
+}
+
+TEST_CASE("applying the log function to a tensor") {
+  Tensor<double> a(Shape(std::vector<dimension_size_t>{2, 4}),
+                   std::vector<double>{1, 2, 3, 4, 5, 6, 7, 8});
+  Tensor<double> b(Shape(std::vector<dimension_size_t>{2, 4}));
+  a.log(b);
+  const double margin = 1e-6;
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{0, 0}),
+               Catch::Matchers::WithinAbs(0.0, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{0, 1}),
+               Catch::Matchers::WithinAbs(0.6931471824645996, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{0, 2}),
+               Catch::Matchers::WithinAbs(1.0986123085021973, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{0, 3}),
+               Catch::Matchers::WithinAbs(1.3862943649291992, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{1, 0}),
+               Catch::Matchers::WithinAbs(1.6094379425048828, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{1, 1}),
+               Catch::Matchers::WithinAbs(1.7917594909667969, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{1, 2}),
+               Catch::Matchers::WithinAbs(1.945910096168518, margin));
+  REQUIRE_THAT(b.at(std::vector<dimension_size_t>{1, 3}),
+               Catch::Matchers::WithinAbs(2.079441547393799, margin));
+}

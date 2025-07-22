@@ -312,6 +312,23 @@ public:
     return out;
   }
 
+  // Apply the log function element-wise to the tensor and store the result in
+  // an output tensor.
+  //
+  // The output tensor must have the same shape as the current tensor.
+  //
+  // Returns the output tensor to enable method chaining.
+  auto log(Tensor &out) const -> Tensor & {
+    if (shape_ != out.shape_) {
+      throw std::invalid_argument(
+          "The output tensor must have the same shape as the current tensor.");
+    }
+    for (dimension_size_t i = 0; i < shape_.numel(); ++i) {
+      out.data_[i] = std::log(data_[i]);
+    }
+    return out;
+  }
+
 private:
   Shape shape_;
   std::vector<T> data_;

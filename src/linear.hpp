@@ -16,8 +16,8 @@ public:
   // Constructs a linear layer with the given weights, biases, and batch size.
   //
   // The weights and biases must have compatible dimensions.
-  // The weights should be of size (input_size, output_size).
-  // The biases should be of size (1, output_size).
+  // The weights must be of size (input_size, output_size).
+  // The biases must be of size (1, output_size).
   // The batch size is the number of examples in the input tensor
   // during the forward pass.
   explicit Linear(Linear::Weights weights, Linear::Biases biases,
