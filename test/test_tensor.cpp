@@ -645,3 +645,20 @@ TEST_CASE("applying the multiply function to a tensor") {
   REQUIRE_THAT(c.at(std::vector<dimension_size_t>{1, 3}),
                Catch::Matchers::WithinAbs(-48, margin));
 }
+
+TEST_CASE("negating a tensor into an incompatible output tensor") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 2}));
+  Tensor<int> b(Shape(std::vector<dimension_size_t>{3, 2}));
+  REQUIRE_THROWS_AS(a.neg(b), std::invalid_argument);
+}
+
+TEST_CASE("negating a tensor") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 2}),
+                std::vector<int>{1, 2, -3, 4});
+  Tensor<int> b(Shape(std::vector<dimension_size_t>{2, 2}));
+  a.neg(b);
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 0}) == -1);
+  REQUIRE(b.at(std::vector<dimension_size_t>{0, 1}) == -2);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 0}) == 3);
+  REQUIRE(b.at(std::vector<dimension_size_t>{1, 1}) == -4);
+}

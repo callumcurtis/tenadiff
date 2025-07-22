@@ -350,6 +350,22 @@ public:
     return out;
   }
 
+  // Negate the tensor and store the result in an output tensor.
+  //
+  // The output tensor must have the same shape as the current tensor.
+  //
+  // Returns the output tensor to enable method chaining.
+  auto neg(Tensor &out) const -> Tensor & {
+    if (shape_ != out.shape_) {
+      throw std::invalid_argument(
+          "The output tensor must have the same shape as the current tensor.");
+    }
+    for (dimension_size_t i = 0; i < shape_.numel(); ++i) {
+      out.data_[i] = -data_[i];
+    }
+    return out;
+  }
+
 private:
   Shape shape_;
   std::vector<T> data_;
