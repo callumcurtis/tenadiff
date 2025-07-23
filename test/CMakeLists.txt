@@ -5,6 +5,7 @@ add_executable(test
   test_tensor.cpp
   test_linear.cpp
   test_loss.cpp
+  test_forward.cpp
 )
 
 target_include_directories(test

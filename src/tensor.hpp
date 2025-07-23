@@ -2,6 +2,7 @@
 
 #include <cassert>
 #include <cmath>
+#include <initializer_list>
 #include <numeric>
 #include <span>
 #include <stdexcept>
@@ -73,6 +74,16 @@ public:
       flat_index += index[i] * strides_[i];
     }
     return data_.at(flat_index);
+  }
+
+  // Return a reference to the element at the given index in multi-dimensional
+  // space.
+  //
+  // The index is a list of indices, one for each dimension of the tensor.
+  // The number of dimensions in the index must match the number of dimensions
+  // in the shape. In other words, the index must be fully specified.
+  auto at(std::initializer_list<dimension_size_t> index) const -> const T & {
+    return at(std::span<const dimension_size_t>(index.begin(), index.size()));
   }
 
   // Matrix multiply the tensor with another tensor and store the result in an
