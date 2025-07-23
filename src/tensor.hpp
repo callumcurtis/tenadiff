@@ -1,14 +1,15 @@
 #pragma once
 
-#include "shape.hpp"
-
 #include <cassert>
 #include <cmath>
+#include <numeric>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
+
+#include "shape.hpp"
 
 // Tensor describes a multi-dimensional array of elements of type T.
 //
@@ -363,6 +364,20 @@ public:
     for (dimension_size_t i = 0; i < shape_.numel(); ++i) {
       out.data_[i] = -data_[i];
     }
+    return out;
+  }
+
+  // Sum the tensor and store the result in an output tensor.
+  //
+  // The output tensor must be a 1-dimensional tensor of size 1.
+  //
+  // Returns the output tensor to enable method chaining.
+  auto sum(Tensor &out) const -> Tensor & {
+    if (out.shape_ != Shape{1}) {
+      throw std::invalid_argument(
+          "The output tensor must be a 1-dimensional tensor of size 1.");
+    }
+    out.data_[0] = std::reduce(data_.begin(), data_.end());
     return out;
   }
 

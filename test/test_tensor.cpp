@@ -662,3 +662,18 @@ TEST_CASE("negating a tensor") {
   REQUIRE(b.at(std::vector<dimension_size_t>{1, 0}) == 3);
   REQUIRE(b.at(std::vector<dimension_size_t>{1, 1}) == -4);
 }
+
+TEST_CASE("summing a tensor") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 5}),
+                std::vector<int>{-1, -4, 4, 9, 9, 4, -4, -5, 7, 2});
+  Tensor<int> b(Shape(std::vector<dimension_size_t>{1}));
+  a.sum(b);
+  REQUIRE(b.at(std::vector<dimension_size_t>{0}) == 21);
+}
+
+TEST_CASE("summing a tensor into an incompatible output tensor") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 5}),
+                std::vector<int>{-1, -4, 4, 9, 9, 4, -4, -5, 7, 2});
+  Tensor<int> b(Shape(std::vector<dimension_size_t>{1, 1}));
+  REQUIRE_THROWS_AS(a.sum(b), std::invalid_argument);
+}
