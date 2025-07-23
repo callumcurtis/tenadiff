@@ -1,0 +1,99 @@
+#pragma once
+
+#include <stdexcept>
+
+#include "shape.hpp"
+#include "tensor.hpp"
+
+template <typename T> class CrossEntropyLoss {
+public:
+  class Predictions;
+  class Targets;
+
+  // No default constructor.
+  CrossEntropyLoss() = delete;
+
+  // Constructs a cross-entropy loss function with the given batch size
+  // and number of classes.
+  explicit CrossEntropyLoss(dimension_size_t batch_size,
+                            dimension_size_t num_classes)
+      : softmax_out_(Tensor<T>(Shape{batch_size, num_classes})),
+        log_out_(Tensor<T>(Shape{batch_size, num_classes})),
+        mul_out_(Tensor<T>(Shape{batch_size, num_classes})),
+        neg_out_(Tensor<T>(Shape{batch_size, num_classes})) {}
+
+  // Calculate the cross-entropy loss between the predictions and targets and
+  // return the result.
+  //
+  // The predictions are expected to contain the unnormalized logits for each
+  // class. The targets are expected to be one-hot encoded.
+  //
+  // The predictions must be of size (batch_size, num_classes).
+  // The targets must be of size (batch_size, num_classes).
+  // The output will be of size (batch_size, num_classes).
+  // The returned tensor will be modified in-place during each forward pass.
+  [[nodiscard]] auto operator()(const Predictions &predictions,
+                                const Targets &targets) -> const Tensor<T> & {
+    if (predictions.tensor_.shape() != targets.tensor_.shape()) {
+      throw std::invalid_argument("The predictions and targets must have the "
+                                  "same shape.");
+    }
+    if (predictions.tensor_.shape() != softmax_out_.shape()) {
+      throw std::invalid_argument(
+          "The predictions and targets do not match the "
+          "shape of the loss function.");
+    }
+    return predictions.tensor_.softmax(1, softmax_out_)
+        .log(log_out_)
+        .mul(targets.tensor_, mul_out_)
+        .neg(neg_out_);
+  }
+
+  // Predictions is a wrapper around a tensor that represents the predictions of
+  // a model.
+  class Predictions {
+    friend class CrossEntropyLoss;
+
+  public:
+    // No default constructor.
+    Predictions() = delete;
+
+    // Constructs a predictions object with the given predictions.
+    explicit Predictions(Tensor<T> predictions)
+        : tensor_(std::move(predictions)) {
+      if (tensor_.shape().numdim() != 2) {
+        throw std::invalid_argument("The predictions must be a 2D tensor.");
+      }
+    }
+
+  private:
+    Tensor<T> tensor_;
+  };
+
+  // Targets is a wrapper around a tensor that represents the targets of
+  // the cross-entropy loss function.
+  class Targets {
+    friend class CrossEntropyLoss;
+
+  public:
+    // No default constructor.
+    Targets() = delete;
+
+    // Constructs a targets object with the given targets.
+    explicit Targets(Tensor<T> targets) : tensor_(std::move(targets)) {
+      if (tensor_.shape().numdim() != 2) {
+        throw std::invalid_argument("The targets must be a 2D tensor.");
+      }
+    }
+
+  private:
+    Tensor<T> tensor_;
+  };
+
+private:
+  // Tensors to store the outputs of the tensor operations.
+  Tensor<T> softmax_out_;
+  Tensor<T> log_out_;
+  Tensor<T> mul_out_;
+  Tensor<T> neg_out_;
+};
