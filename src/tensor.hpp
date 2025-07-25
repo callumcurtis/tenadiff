@@ -91,49 +91,7 @@ public:
   //
   // Returns the output tensor to enable method chaining.
   auto matmul(const Tensor &other, Tensor &out) const -> Tensor & {
-    // The output tensor must not be either of the input tensors.
-    if (&other == &out || &out == this) {
-      throw std::invalid_argument("The output tensor must not be either of the "
-                                  "input tensors.");
-    }
-    // Both tensors must be 2-dimensional.
-    // TODO: allow tensors with greater than 2 dimensions.
-    if (shape_.numdim() != 2 || other.shape().numdim() != 2) {
-      throw std::invalid_argument("The tensors must be 2-dimensional.");
-    }
-    // The two tensors must have compatible dimensions for matrix
-    // multiplication.
-    if (shape_[1] != other.shape_[0]) {
-      throw std::invalid_argument("The tensors must have compatible dimensions "
-                                  "for matrix multiplication.");
-    }
-    // The output tensor must have the same shape as the matrix product of the
-    // two input tensors.
-    if (out.shape_[0] != shape_[0] || out.shape_[1] != other.shape_[1]) {
-      throw std::invalid_argument(
-          "The output tensor must have the same shape as the matrix product of "
-          "the two input tensors.");
-    }
-
-    // TODO: implement more efficient matrix multiplications on the CPU using
-    // cache-aware chunking.
-    // TODO: implement matrix multiplications on the GPU using CUDA.
-    // TODO: allow swapping between matrix multiplication algorithms at runtime.
-
-    // Use naive matrix multiplication on the CPU. The algorithm is:
-    // out_{ij} = sum_{k=0}^{shape_[1]} this_{ik} * other_{kj}
-    // For all i in [0, shape_[0]) and j in [0, other.shape_[1]).
-    for (dimension_size_t i = 0; i < shape_[0]; ++i) {
-      for (dimension_size_t j = 0; j < other.shape_[1]; ++j) {
-        const dimension_size_t out_index = (i * other.shape_[1]) + j;
-        out.data_[out_index] = 0;
-        for (dimension_size_t k = 0; k < shape_[1]; ++k) {
-          out.data_[out_index] += data_[(i * shape_[1]) + k] *
-                                  other.data_[(k * other.shape_[1]) + j];
-        }
-      }
-    }
-    return out;
+    return matmul_(other, out);
   }
 
   // Add the tensor with another tensor and store the result in an output
@@ -141,18 +99,7 @@ public:
   //
   // Returns the output tensor to enable method chaining.
   auto add(const Tensor &other, Tensor &out) const -> Tensor & {
-    if (shape_ != other.shape_) {
-      throw std::invalid_argument(
-          "The operand tensors must have the same shape.");
-    }
-    if (out.shape_ != shape_) {
-      throw std::invalid_argument(
-          "The output tensor must have the same shape as the operand tensors.");
-    }
-    for (dimension_size_t i = 0; i < shape_.numel(); ++i) {
-      out.data_[i] = data_[i] + other.data_[i];
-    }
-    return out;
+    return add_(other, out);
   }
 
   // Broadcast returns a new tensor by broadcasting the current tensor to the
@@ -261,16 +208,7 @@ public:
   // The output tensor must have the same shape as the current tensor.
   //
   // Returns the output tensor to enable method chaining.
-  auto relu(Tensor &out) const -> Tensor & {
-    if (shape_ != out.shape_) {
-      throw std::invalid_argument(
-          "The output tensor must have the same shape as the current tensor.");
-    }
-    for (dimension_size_t i = 0; i < shape_.numel(); ++i) {
-      out.data_[i] = std::max(T(0), data_[i]);
-    }
-    return out;
-  }
+  auto relu(Tensor &out) const -> Tensor & { return relu_(out); }
 
   // Apply the softmax function over the given dimension of the tensor and
   // store the result in an output tensor.
@@ -285,6 +223,124 @@ public:
   //
   // Returns the output tensor to enable method chaining.
   auto softmax(const dimension_count_t dim, Tensor &out) const -> Tensor & {
+    return softmax_(dim, out);
+  }
+
+  // Apply the log function element-wise to the tensor and store the result in
+  // an output tensor.
+  //
+  // The output tensor must have the same shape as the current tensor.
+  //
+  // Returns the output tensor to enable method chaining.
+  auto log(Tensor &out) const -> Tensor & { return log_(out); }
+
+  // Element-wise multiply the tensor with another tensor and store the result
+  // in an output tensor.
+  //
+  // The operand and output tensors must have the same shape.
+  //
+  // Returns the output tensor to enable method chaining.
+  auto mul(const Tensor &other, Tensor &out) const -> Tensor & {
+    return mul_(other, out);
+  }
+
+  // Negate the tensor and store the result in an output tensor.
+  //
+  // The output tensor must have the same shape as the current tensor.
+  //
+  // Returns the output tensor to enable method chaining.
+  auto neg(Tensor &out) const -> Tensor & { return neg_(out); }
+
+  // Sum the tensor and store the result in an output tensor.
+  //
+  // The output tensor must be a 1-dimensional tensor of size 1.
+  //
+  // Returns the output tensor to enable method chaining.
+  auto sum(Tensor &out) const -> Tensor & { return sum_(out); }
+
+private:
+  Shape shape_;
+  std::vector<T> data_;
+  // The stride for a given dimension is the number of elements to skip in
+  // memory to reach the next element in that dimension, assuming row-major
+  // order. The stride can be calculated by taking the product of the sizes
+  // of all dimensions from the given dimension to the last dimension.
+  // The last dimension has a stride of 1, as it is contiguous in memory.
+  std::vector<dimension_size_t> strides_;
+
+  auto matmul_(const Tensor &other, Tensor &out) const -> Tensor & {
+    // The output tensor must not be either of the input tensors.
+    if (&other == &out || &out == this) {
+      throw std::invalid_argument("The output tensor must not be either of the "
+                                  "input tensors.");
+    }
+    // Both tensors must be 2-dimensional.
+    // TODO: allow tensors with greater than 2 dimensions.
+    if (shape_.numdim() != 2 || other.shape().numdim() != 2) {
+      throw std::invalid_argument("The tensors must be 2-dimensional.");
+    }
+    // The two tensors must have compatible dimensions for matrix
+    // multiplication.
+    if (shape_[1] != other.shape_[0]) {
+      throw std::invalid_argument("The tensors must have compatible dimensions "
+                                  "for matrix multiplication.");
+    }
+    // The output tensor must have the same shape as the matrix product of the
+    // two input tensors.
+    if (out.shape_[0] != shape_[0] || out.shape_[1] != other.shape_[1]) {
+      throw std::invalid_argument(
+          "The output tensor must have the same shape as the matrix product of "
+          "the two input tensors.");
+    }
+
+    // TODO: implement more efficient matrix multiplications on the CPU using
+    // cache-aware chunking.
+    // TODO: implement matrix multiplications on the GPU using CUDA.
+    // TODO: allow swapping between matrix multiplication algorithms at runtime.
+
+    // Use naive matrix multiplication on the CPU. The algorithm is:
+    // out_{ij} = sum_{k=0}^{shape_[1]} this_{ik} * other_{kj}
+    // For all i in [0, shape_[0]) and j in [0, other.shape_[1]).
+    for (dimension_size_t i = 0; i < shape_[0]; ++i) {
+      for (dimension_size_t j = 0; j < other.shape_[1]; ++j) {
+        const dimension_size_t out_index = (i * other.shape_[1]) + j;
+        out.data_[out_index] = 0;
+        for (dimension_size_t k = 0; k < shape_[1]; ++k) {
+          out.data_[out_index] += data_[(i * shape_[1]) + k] *
+                                  other.data_[(k * other.shape_[1]) + j];
+        }
+      }
+    }
+    return out;
+  }
+
+  auto add_(const Tensor &other, Tensor &out) const -> Tensor & {
+    if (shape_ != other.shape_) {
+      throw std::invalid_argument(
+          "The operand tensors must have the same shape.");
+    }
+    if (out.shape_ != shape_) {
+      throw std::invalid_argument(
+          "The output tensor must have the same shape as the operand tensors.");
+    }
+    for (dimension_size_t i = 0; i < shape_.numel(); ++i) {
+      out.data_[i] = data_[i] + other.data_[i];
+    }
+    return out;
+  }
+
+  auto relu_(Tensor &out) const -> Tensor & {
+    if (shape_ != out.shape_) {
+      throw std::invalid_argument(
+          "The output tensor must have the same shape as the current tensor.");
+    }
+    for (dimension_size_t i = 0; i < shape_.numel(); ++i) {
+      out.data_[i] = std::max(T(0), data_[i]);
+    }
+    return out;
+  }
+
+  auto softmax_(const dimension_count_t dim, Tensor &out) const -> Tensor & {
     if (shape_ != out.shape_) {
       throw std::invalid_argument(
           "The output tensor must have the same shape as the current tensor.");
@@ -324,13 +380,7 @@ public:
     return out;
   }
 
-  // Apply the log function element-wise to the tensor and store the result in
-  // an output tensor.
-  //
-  // The output tensor must have the same shape as the current tensor.
-  //
-  // Returns the output tensor to enable method chaining.
-  auto log(Tensor &out) const -> Tensor & {
+  auto log_(Tensor &out) const -> Tensor & {
     if (shape_ != out.shape_) {
       throw std::invalid_argument(
           "The output tensor must have the same shape as the current tensor.");
@@ -341,13 +391,7 @@ public:
     return out;
   }
 
-  // Element-wise multiply the tensor with another tensor and store the result
-  // in an output tensor.
-  //
-  // The operand and output tensors must have the same shape.
-  //
-  // Returns the output tensor to enable method chaining.
-  auto mul(const Tensor &other, Tensor &out) const -> Tensor & {
+  auto mul_(const Tensor &other, Tensor &out) const -> Tensor & {
     if (shape_ != other.shape_) {
       throw std::invalid_argument(
           "The operand tensors must have the same shape.");
@@ -362,12 +406,7 @@ public:
     return out;
   }
 
-  // Negate the tensor and store the result in an output tensor.
-  //
-  // The output tensor must have the same shape as the current tensor.
-  //
-  // Returns the output tensor to enable method chaining.
-  auto neg(Tensor &out) const -> Tensor & {
+  auto neg_(Tensor &out) const -> Tensor & {
     if (shape_ != out.shape_) {
       throw std::invalid_argument(
           "The output tensor must have the same shape as the current tensor.");
@@ -378,12 +417,7 @@ public:
     return out;
   }
 
-  // Sum the tensor and store the result in an output tensor.
-  //
-  // The output tensor must be a 1-dimensional tensor of size 1.
-  //
-  // Returns the output tensor to enable method chaining.
-  auto sum(Tensor &out) const -> Tensor & {
+  auto sum_(Tensor &out) const -> Tensor & {
     if (out.shape_ != Shape{1}) {
       throw std::invalid_argument(
           "The output tensor must be a 1-dimensional tensor of size 1.");
@@ -391,14 +425,4 @@ public:
     out.data_[0] = std::reduce(data_.begin(), data_.end());
     return out;
   }
-
-private:
-  Shape shape_;
-  std::vector<T> data_;
-  // The stride for a given dimension is the number of elements to skip in
-  // memory to reach the next element in that dimension, assuming row-major
-  // order. The stride can be calculated by taking the product of the sizes
-  // of all dimensions from the given dimension to the last dimension.
-  // The last dimension has a stride of 1, as it is contiguous in memory.
-  std::vector<dimension_size_t> strides_;
 };
