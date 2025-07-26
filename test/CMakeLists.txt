@@ -6,6 +6,7 @@ add_executable(test
   test_linear.cpp
   test_loss.cpp
   test_forward.cpp
+  test_graph.cpp
 )
 
 target_include_directories(test

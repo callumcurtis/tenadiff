@@ -259,8 +259,14 @@ public:
   auto sum(Tensor &out) const -> Tensor & { return sum_(out); }
 
 private:
+  // The shape of the tensor.
   Shape shape_;
+
+  // The data of the tensor, stored in row-major order.
   std::vector<T> data_;
+
+  // The strides of the tensor.
+  //
   // The stride for a given dimension is the number of elements to skip in
   // memory to reach the next element in that dimension, assuming row-major
   // order. The stride can be calculated by taking the product of the sizes
