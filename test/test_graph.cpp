@@ -502,6 +502,7 @@ TEST_CASE("ComputeGraph only calls required handlers during backward pass on "
        {d22, [&d22_called]() { d22_called = true; }}},
       {d41});
 
+  d11->set_requires_backward(true);
   d12->set_requires_backward(true);
 
   auto graph = ComputeGraph(d41);
@@ -510,6 +511,7 @@ TEST_CASE("ComputeGraph only calls required handlers during backward pass on "
 
   // Only the path from the root to the d12 (backwards enabled) node should be
   // called.
+  REQUIRE(d11_called);
   REQUIRE(d12_called);
   REQUIRE(d21_called);
   REQUIRE(d31_called);
@@ -519,10 +521,139 @@ TEST_CASE("ComputeGraph only calls required handlers during backward pass on "
   REQUIRE(!d41_called);
 
   // The other nodes should not be called.
-  REQUIRE(!d11_called);
   REQUIRE(!d13_called);
   REQUIRE(!d14_called);
   REQUIRE(!d15_called);
   REQUIRE(!d16_called);
   REQUIRE(!d22_called);
+}
+
+TEST_CASE("ComputeGraphOperation with empty function as backward handler") {
+  auto data = ComputeGraphData::create();
+  auto operation = ComputeGraphOperation::create({{data, nullptr}}, {});
+  REQUIRE_NOTHROW(operation->invoke_backward_into(data));
+}
+
+TEST_CASE("ComputeGraphData with empty function as zero grad handler") {
+  auto data = ComputeGraphData::create(nullptr);
+  REQUIRE_NOTHROW(data->zero_grad());
+}
+
+TEST_CASE("ComputeGraph reset") {
+  // d11 --+
+  //       |
+  // d12 --+--> o11
+  //       |      |
+  // d13 --+      |
+  //              V
+  //             d21 --+
+  //                   |
+  // d14 --------------+--> o21
+  //                        |
+  //                        V
+  //                       d31 --+
+  //                             |
+  // d15 --+                     |
+  //       |                     |
+  // d16 --+--> o12              |
+  //              |              |
+  //              V              |
+  //             d22 ------------+--> o31
+  //                                  |
+  //                                  V
+  //                                 d41
+
+  bool d11_zero_grad_called = false;
+  auto d11 = ComputeGraphData::create(
+      [&d11_zero_grad_called]() { d11_zero_grad_called = true; });
+  bool d12_zero_grad_called = false;
+  auto d12 = ComputeGraphData::create(
+      [&d12_zero_grad_called]() { d12_zero_grad_called = true; });
+  bool d13_zero_grad_called = false;
+  auto d13 = ComputeGraphData::create(
+      [&d13_zero_grad_called]() { d13_zero_grad_called = true; });
+  bool d14_zero_grad_called = false;
+  auto d14 = ComputeGraphData::create(
+      [&d14_zero_grad_called]() { d14_zero_grad_called = true; });
+  bool d15_zero_grad_called = false;
+  auto d15 = ComputeGraphData::create(
+      [&d15_zero_grad_called]() { d15_zero_grad_called = true; });
+  bool d16_zero_grad_called = false;
+  auto d16 = ComputeGraphData::create(
+      [&d16_zero_grad_called]() { d16_zero_grad_called = true; });
+
+  bool d21_zero_grad_called = false;
+  auto d21 = ComputeGraphData::create(
+      [&d21_zero_grad_called]() { d21_zero_grad_called = true; });
+  bool d22_zero_grad_called = false;
+  auto d22 = ComputeGraphData::create(
+      [&d22_zero_grad_called]() { d22_zero_grad_called = true; });
+
+  bool d31_zero_grad_called = false;
+  auto d31 = ComputeGraphData::create(
+      [&d31_zero_grad_called]() { d31_zero_grad_called = true; });
+
+  bool d41_zero_grad_called = false;
+  auto d41 = ComputeGraphData::create(
+      [&d41_zero_grad_called]() { d41_zero_grad_called = true; });
+
+  auto o11 = ComputeGraphOperation::create(
+      {{d11, nullptr}, {d12, nullptr}, {d13, nullptr}}, {d21});
+
+  auto o12 =
+      ComputeGraphOperation::create({{d15, nullptr}, {d16, nullptr}}, {d22});
+
+  auto o21 =
+      ComputeGraphOperation::create({{d21, nullptr}, {d14, nullptr}}, {d31}
+
+      );
+
+  auto o31 =
+      ComputeGraphOperation::create({{d31, nullptr}, {d22, nullptr}}, {d41});
+
+  d12->set_requires_backward(true);
+  d14->set_requires_backward(true);
+
+  auto graph = ComputeGraph(d41);
+
+  graph.reset();
+
+  // The data nodes should not be linked to any operations.
+  // In other words, the data nodes should be a leaf and a root.
+  for (const auto &data : {d11, d12, d13, d14, d15, d16, d21, d22, d31, d41}) {
+    REQUIRE(data->is_leaf());
+    REQUIRE(data->is_root());
+  }
+
+  // The data nodes that require a backward pass should have their zero grad
+  // handler called.
+  const std::initializer_list<
+      std::pair<std::shared_ptr<ComputeGraphData>, bool>>
+      data_zero_grad_called = {{d12, d12_zero_grad_called},
+                               {d14, d14_zero_grad_called},
+                               {d21, d21_zero_grad_called},
+                               {d31, d31_zero_grad_called},
+                               {d41, d41_zero_grad_called}};
+  for (const auto &[data, zero_grad_called] : data_zero_grad_called) {
+    REQUIRE(zero_grad_called);
+  }
+
+  // The data nodes that do not require a backward pass should not have their
+  // zero grad handler called.
+  const std::initializer_list<
+      std::pair<std::shared_ptr<ComputeGraphData>, bool>>
+      data_zero_grad_not_called = {{d11, d11_zero_grad_called},
+                                   {d13, d13_zero_grad_called},
+                                   {d15, d15_zero_grad_called},
+                                   {d16, d16_zero_grad_called},
+                                   {d22, d22_zero_grad_called}};
+  for (const auto &[data, zero_grad_called] : data_zero_grad_not_called) {
+    REQUIRE(!zero_grad_called);
+  }
+
+  // The operations should not be linked to any data nodes.
+  for (const auto &operation : {o11, o12, o21, o31}) {
+    REQUIRE(operation->operands().empty());
+    REQUIRE(operation->results().empty());
+  }
 }

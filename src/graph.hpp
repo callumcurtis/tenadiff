@@ -60,6 +60,14 @@ public:
   requires_backward(const std::shared_ptr<ComputeGraphData> &data) const
       -> bool;
 
+  // Reset the compute graph for the next forward pass.
+  //
+  // The gradients of the data nodes requiring a backward pass are reset to
+  // zero. The links between all nodes in the graph are removed.
+  //
+  // The compute graph should be reset before the next forward pass.
+  auto reset() -> void;
+
 private:
   // Root of the compute graph.
   std::shared_ptr<ComputeGraphData> root_;
@@ -124,6 +132,9 @@ public:
   invoke_backward_into(const std::shared_ptr<ComputeGraphData> &operand) const
       -> void;
 
+  // Detach the operation from its associated data nodes.
+  auto detach() -> void;
+
 private:
   // The backward handlers and operands of this operation.
   //
@@ -149,11 +160,21 @@ public:
   // No default constructor.
   ComputeGraphData() = delete;
 
-  // Constructs a compute graph data node.
-  explicit ComputeGraphData(Private);
+  // Constructs a compute graph data node with the given zero gradient handler.
+  //
+  // The zero gradient handler is responsible for zeroing the gradient of the
+  // data node.
+  explicit ComputeGraphData(Private, std::function<void()> zero_grad_handler);
 
-  // Create a new data node.
+  // Create a new data node with a null zero gradient handler.
   static auto create() -> std::shared_ptr<ComputeGraphData>;
+
+  // Create a new data node with the given zero gradient handler.
+  //
+  // The zero gradient handler is responsible for zeroing the gradient of the
+  // data node.
+  static auto create(std::function<void()> zero_grad_handler)
+      -> std::shared_ptr<ComputeGraphData>;
 
   // Register this data node as an operand of the given operation.
   auto operand_of(std::shared_ptr<ComputeGraphOperation> operation) -> void;
@@ -191,6 +212,12 @@ public:
   // Whether the data node is a root.
   [[nodiscard]] auto is_root() const -> bool;
 
+  // Detach the data node from its associated operations.
+  auto detach() -> void;
+
+  // Zero the gradient of the data node.
+  auto zero_grad() -> void;
+
 private:
   // The operations that this node is an operand of.
   //
@@ -208,4 +235,7 @@ private:
   // If a leaf does not have a requires_backward_ value set, it is assumed to be
   // false.
   std::optional<bool> maybe_requires_backward_;
+
+  // The handler that is invoked to zero the gradient of the data node.
+  std::function<void()> zero_grad_handler_;
 };

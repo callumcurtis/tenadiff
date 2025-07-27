@@ -1,4 +1,5 @@
 #include <cstddef>
+#include <functional>
 #include <initializer_list>
 #include <memory>
 #include <ranges>
@@ -124,6 +125,27 @@ auto ComputeGraph::requires_backward(
   return requires_backward_.contains(data);
 }
 
+auto ComputeGraph::reset() -> void {
+  // DFS from the root to the leaves.
+  // At each data node, zero the gradient and detach the node.
+  // At each operation, detach the operation.
+  std::vector<std::shared_ptr<ComputeGraphData>> frontier;
+  frontier.push_back(root_);
+  while (!frontier.empty()) {
+    auto data = frontier.back();
+    frontier.pop_back();
+    if (requires_backward(data)) {
+      data->zero_grad();
+    }
+    if (!data->is_leaf()) {
+      const auto &operands = data->creator()->operands();
+      frontier.insert(frontier.end(), operands.begin(), operands.end());
+      data->creator()->detach();
+    }
+    data->detach();
+  }
+}
+
 auto ComputeGraphOperation::operands() const
     -> std::vector<std::shared_ptr<ComputeGraphData>> {
   return backward_handler_by_operand_ | std::views::keys |
@@ -140,7 +162,16 @@ auto ComputeGraphOperation::invoke_backward_into(
   if (!operand) {
     throw std::invalid_argument("The provided operand must not be null.");
   }
-  backward_handler_by_operand_.at(operand)();
+  const auto &backward_handler = backward_handler_by_operand_.at(operand);
+  // The backward handler is permitted to be null.
+  if (backward_handler) {
+    backward_handler();
+  }
+}
+
+auto ComputeGraphOperation::detach() -> void {
+  backward_handler_by_operand_.clear();
+  results_.clear();
 }
 
 auto ComputeGraphOperation::create(
@@ -180,10 +211,18 @@ ComputeGraphOperation::ComputeGraphOperation(
   }
 }
 
-ComputeGraphData::ComputeGraphData(Private /*unused*/) {}
+ComputeGraphData::ComputeGraphData(Private /*unused*/,
+                                   std::function<void()> zero_grad_handler)
+    : zero_grad_handler_(std::move(zero_grad_handler)) {}
 
 auto ComputeGraphData::create() -> std::shared_ptr<ComputeGraphData> {
-  return std::make_shared<ComputeGraphData>(Private());
+  return create(nullptr);
+}
+
+auto ComputeGraphData::create(std::function<void()> zero_grad_handler)
+    -> std::shared_ptr<ComputeGraphData> {
+  return std::make_shared<ComputeGraphData>(Private(),
+                                            std::move(zero_grad_handler));
 }
 
 auto ComputeGraphData::operand_of(
@@ -241,3 +280,15 @@ auto ComputeGraphData::creator() const
 auto ComputeGraphData::is_leaf() const -> bool { return !result_of_; }
 
 auto ComputeGraphData::is_root() const -> bool { return operand_of_.empty(); }
+
+auto ComputeGraphData::detach() -> void {
+  result_of_ = nullptr;
+  operand_of_.clear();
+}
+
+auto ComputeGraphData::zero_grad() -> void {
+  // The zero gradient handler is permitted to be null.
+  if (zero_grad_handler_) {
+    zero_grad_handler_();
+  }
+}
