@@ -139,7 +139,8 @@ auto ComputeGraph::requires_backward(
 
 auto ComputeGraph::reset() -> void {
   // DFS from the root to the leaves.
-  // At each data node, zero the gradient and detach the node.
+  // At each data node, detach the node.
+  // If the data node is a leaf and requires a gradient, zero the gradient.
   // At each operation, detach the operation.
   std::vector<std::shared_ptr<ComputeGraphData>> frontier;
   frontier.push_back(root_);

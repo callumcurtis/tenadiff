@@ -35,7 +35,8 @@ public:
   // A data node is automatically created for the tensor.
   Tensor(Shape shape, std::vector<T> data)
       : shape_(std::move(shape)), data_(std::move(data)),
-        strides_(shape_.numdim()), node_(ComputeGraphData::create()) {
+        strides_(shape_.numdim()),
+        node_(ComputeGraphData::create([this]() { this->zero_grad(); })) {
     if (shape_.numel() == 0) {
       throw std::invalid_argument("The tensor is empty.");
     }
