@@ -182,13 +182,13 @@ TEST_CASE("forward pass") {
 
   Linear<double> linear3(std::move(weights3), std::move(biases3), batch_size);
 
-  const auto &linear3_output = linear3(
+  auto &linear3_output = linear3(
       linear2(linear1(inputs).relu(activated_linear1)).relu(activated_linear2));
 
   CrossEntropyLoss<double> loss_fn(batch_size, o_dim);
-  const auto &loss_tensor =
-      loss_fn(CrossEntropyLoss<double>::Predictions(std::move(linear3_output)),
-              CrossEntropyLoss<double>::Targets(std::move(targets)));
+  auto &loss_tensor =
+      loss_fn(CrossEntropyLoss<double>::Predictions(linear3_output),
+              CrossEntropyLoss<double>::Targets(targets));
 
   Tensor<double> loss_tensor_sum(Shape{1});
   loss_tensor.sum(loss_tensor_sum);

@@ -5,15 +5,16 @@
 
 TEST_CASE("cross entropy loss") {
   CrossEntropyLoss<float> loss_fn(3, 5);
-  CrossEntropyLoss<float>::Predictions predictions(Tensor<float>(
+  Tensor<float> predictions(
       Shape(std::vector<dimension_size_t>{3, 5}),
       std::vector<float>{-0.2824, 0.2781, -1.3886, -0.6797, -1.3488, 0.4157,
                          0.3276, -0.4054, -0.2278, -0.7899, 1.4263, 0.6001,
-                         0.4605, 0.3056, -1.0213}));
-  CrossEntropyLoss<float>::Targets targets(Tensor<float>(
+                         0.4605, 0.3056, -1.0213});
+  Tensor<float> targets(
       Shape(std::vector<dimension_size_t>{3, 5}),
-      std::vector<float>{0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0}));
-  const auto &loss = loss_fn(predictions, targets);
+      std::vector<float>{0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0});
+  const auto &loss = loss_fn(CrossEntropyLoss<float>::Predictions(predictions),
+                             CrossEntropyLoss<float>::Targets(targets));
   const float margin = 1e-3;
   REQUIRE_THAT(loss.at(std::vector<dimension_size_t>{0, 0}),
                Catch::Matchers::WithinAbs(0.0, margin));
@@ -50,31 +51,31 @@ TEST_CASE("cross entropy loss") {
 TEST_CASE(
     "cross entropy loss with predictions and targets of different shapes") {
   CrossEntropyLoss<float> loss_fn(3, 5);
-  CrossEntropyLoss<float>::Predictions predictions(
-      Tensor<float>(Shape(std::vector<dimension_size_t>{3, 5})));
-  CrossEntropyLoss<float>::Targets targets(
-      Tensor<float>(Shape(std::vector<dimension_size_t>{3, 4})));
-  REQUIRE_THROWS_AS(loss_fn(predictions, targets), std::invalid_argument);
+  Tensor<float> predictions(Shape(std::vector<dimension_size_t>{3, 5}));
+  Tensor<float> targets(Shape(std::vector<dimension_size_t>{3, 4}));
+  REQUIRE_THROWS_AS(loss_fn(CrossEntropyLoss<float>::Predictions(predictions),
+                            CrossEntropyLoss<float>::Targets(targets)),
+                    std::invalid_argument);
 }
 
 TEST_CASE("cross entropy loss with predictions and targets that do not match "
           "the shape of the loss function") {
   CrossEntropyLoss<float> loss_fn(3, 5);
-  CrossEntropyLoss<float>::Predictions predictions(
-      Tensor<float>(Shape(std::vector<dimension_size_t>{3, 4})));
-  CrossEntropyLoss<float>::Targets targets(
-      Tensor<float>(Shape(std::vector<dimension_size_t>{3, 4})));
-  REQUIRE_THROWS_AS(loss_fn(predictions, targets), std::invalid_argument);
+  Tensor<float> predictions(Shape(std::vector<dimension_size_t>{3, 4}));
+  Tensor<float> targets(Shape(std::vector<dimension_size_t>{3, 4}));
+  REQUIRE_THROWS_AS(loss_fn(CrossEntropyLoss<float>::Predictions(predictions),
+                            CrossEntropyLoss<float>::Targets(targets)),
+                    std::invalid_argument);
 }
 
 TEST_CASE("predictions that are not 2D") {
-  REQUIRE_THROWS_AS(CrossEntropyLoss<float>::Predictions(Tensor<float>(
-                        Shape(std::vector<dimension_size_t>{3, 4, 5}))),
+  Tensor<float> predictions(Shape(std::vector<dimension_size_t>{3, 4, 5}));
+  REQUIRE_THROWS_AS(CrossEntropyLoss<float>::Predictions(predictions),
                     std::invalid_argument);
 }
 
 TEST_CASE("targets that are not 2D") {
-  REQUIRE_THROWS_AS(CrossEntropyLoss<float>::Targets(Tensor<float>(
-                        Shape(std::vector<dimension_size_t>{3, 4, 5}))),
+  Tensor<float> targets(Shape(std::vector<dimension_size_t>{3, 4, 5}));
+  REQUIRE_THROWS_AS(CrossEntropyLoss<float>::Targets(targets),
                     std::invalid_argument);
 }

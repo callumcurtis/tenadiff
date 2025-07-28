@@ -28,9 +28,9 @@ stdenv.mkDerivation {
 
   # Builds the coverage report; does not install an executable.
   installPhase = ''
-    lcov --capture --directory build --output-file coverage.info
-    lcov --extract coverage.info /build/source/src --output-file src-coverage.info
-    genhtml src-coverage.info --output-directory $out
+    lcov --capture --directory build --output-file coverage.info --ignore-errors inconsistent
+    lcov --extract coverage.info /build/source/src --output-file src-coverage.info --ignore-errors inconsistent
+    genhtml src-coverage.info --output-directory $out --ignore-errors inconsistent
     cp src-coverage.info $out/coverage.info
   '';
 }

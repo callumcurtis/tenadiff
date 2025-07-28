@@ -38,7 +38,9 @@ public:
   //
   // Invokes the handler for each data operand in topological order from root to
   // leaves. Only data nodes that are required during the backward pass are
-  // considered.
+  // considered. As data nodes are visited, their gradients are zeroed.
+  // At the end of the backward pass, the only data nodes that will have
+  // gradients are the leaf data nodes that require a backward pass.
   //
   // The compute graph must include at least one data node that requires a
   // backward pass.
@@ -62,8 +64,8 @@ public:
 
   // Reset the compute graph for the next forward pass.
   //
-  // The gradients of the data nodes requiring a backward pass are reset to
-  // zero. The links between all nodes in the graph are removed.
+  // The gradients of the leaf data nodes requiring a backward pass are
+  // reset to zero. The links between all nodes in the graph are removed.
   //
   // The compute graph should be reset before the next forward pass.
   auto reset() -> void;
@@ -100,6 +102,18 @@ public:
 
   // No default constructor.
   ComputeGraphOperation() = delete;
+
+  // Default destructor.
+  ~ComputeGraphOperation() = default;
+
+  // No copying allowed.
+  ComputeGraphOperation(const ComputeGraphOperation &) = delete;
+  auto operator=(const ComputeGraphOperation &)
+      -> ComputeGraphOperation & = delete;
+
+  // Moving is allowed.
+  ComputeGraphOperation(ComputeGraphOperation &&) = default;
+  auto operator=(ComputeGraphOperation &&) -> ComputeGraphOperation & = default;
 
   // Constructs a compute graph operation with the given operands, backward
   // handlers, and results.
@@ -160,6 +174,17 @@ public:
   // No default constructor.
   ComputeGraphData() = delete;
 
+  // Default destructor.
+  ~ComputeGraphData() = default;
+
+  // No copying allowed.
+  ComputeGraphData(const ComputeGraphData &) = delete;
+  auto operator=(const ComputeGraphData &) -> ComputeGraphData & = delete;
+
+  // Moving is allowed.
+  ComputeGraphData(ComputeGraphData &&) = default;
+  auto operator=(ComputeGraphData &&) -> ComputeGraphData & = default;
+
   // Constructs a compute graph data node with the given zero gradient handler.
   //
   // The zero gradient handler is responsible for zeroing the gradient of the
@@ -182,19 +207,19 @@ public:
   // Register this data node as the result of the given operation.
   //
   // If the data node has been marked as either being required or not
-  // required during the backward pass, a runtime error is thrown.
+  // required during the backward pass, a logic error is thrown.
   //
   // The data node must not already be the result of a different operation.
   auto result_of(std::shared_ptr<ComputeGraphOperation> operation) -> void;
 
   // Set whether the data node is required during the backward pass.
   //
-  // If the data node is not a leaf, a runtime error is thrown.
+  // If the data node is not a leaf, a logic error is thrown.
   auto set_requires_backward(bool requires_backward) -> void;
 
   // Check whether the data node is required during the backward pass.
   //
-  // If the data node is not a leaf, a runtime error is thrown.
+  // If the data node is not a leaf, a logic error is thrown.
   // If a leaf does not have a requires_backward_ value set, it is assumed to be
   // false.
   [[nodiscard]] auto requires_backward() const -> bool;

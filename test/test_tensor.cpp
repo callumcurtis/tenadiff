@@ -677,3 +677,131 @@ TEST_CASE("summing a tensor into an incompatible output tensor") {
   Tensor<int> b(Shape(std::vector<dimension_size_t>{1, 1}));
   REQUIRE_THROWS_AS(a.sum(b), std::invalid_argument);
 }
+
+TEST_CASE("setting a leaf tensor to require a gradient") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 5}),
+                std::vector<int>{-1, -4, 4, 9, 9, 4, -4, -5, 7, 2});
+  a.set_requires_grad(true);
+  REQUIRE(a.requires_grad());
+}
+
+TEST_CASE("setting an inner tensor to require a gradient") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 5}),
+                std::vector<int>{-1, -4, 4, 9, 9, 4, -4, -5, 7, 2});
+  Tensor<int> b(Shape(std::vector<dimension_size_t>{2, 5}));
+  Tensor<int> c(Shape(std::vector<dimension_size_t>{2, 5}));
+  a.add(b, c);
+  REQUIRE(!a.requires_grad());
+  REQUIRE(!b.requires_grad());
+  REQUIRE_THROWS_AS(c.requires_grad(), std::logic_error);
+  REQUIRE_NOTHROW(a.set_requires_grad(true));
+  REQUIRE_NOTHROW(b.set_requires_grad(true));
+  REQUIRE_THROWS_AS(c.set_requires_grad(true), std::logic_error);
+  REQUIRE(a.requires_grad());
+  REQUIRE(b.requires_grad());
+}
+
+TEST_CASE("backward pass after add") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 5}),
+                std::vector<int>{-1, -4, 4, 9, 9, 4, -4, -5, 7, 2});
+  Tensor<int> b(Shape(std::vector<dimension_size_t>{2, 5}),
+                std::vector<int>{1, 2, 3, 4, 5, 6, 7, 8, 9, 10});
+  Tensor<int> c(Shape(std::vector<dimension_size_t>{2, 5}));
+  Tensor<int> d(Shape(std::vector<dimension_size_t>{1}));
+  a.set_requires_grad(true);
+  b.set_requires_grad(true);
+  a.add(b, c);
+  c.sum(d);
+  REQUIRE_NOTHROW(d.backward());
+  auto &a_grad = a.grad();
+  REQUIRE(a_grad.at({0, 0}) == 1);
+  REQUIRE(a_grad.at({0, 1}) == 1);
+  REQUIRE(a_grad.at({0, 2}) == 1);
+  REQUIRE(a_grad.at({0, 3}) == 1);
+  REQUIRE(a_grad.at({0, 4}) == 1);
+  REQUIRE(a_grad.at({1, 0}) == 1);
+  REQUIRE(a_grad.at({1, 1}) == 1);
+  REQUIRE(a_grad.at({1, 2}) == 1);
+  REQUIRE(a_grad.at({1, 3}) == 1);
+  REQUIRE(a_grad.at({1, 4}) == 1);
+  auto &b_grad = b.grad();
+  REQUIRE(b_grad.at({0, 0}) == 1);
+  REQUIRE(b_grad.at({0, 1}) == 1);
+  REQUIRE(b_grad.at({0, 2}) == 1);
+  REQUIRE(b_grad.at({0, 3}) == 1);
+  REQUIRE(b_grad.at({0, 4}) == 1);
+  REQUIRE(b_grad.at({1, 0}) == 1);
+  REQUIRE(b_grad.at({1, 1}) == 1);
+  REQUIRE(b_grad.at({1, 2}) == 1);
+  REQUIRE(b_grad.at({1, 3}) == 1);
+  REQUIRE(b_grad.at({1, 4}) == 1);
+  REQUIRE_THROWS_AS(c.grad(), std::logic_error);
+  REQUIRE_THROWS_AS(d.grad(), std::logic_error);
+}
+
+TEST_CASE("backward pass after add with two usages of leaf tensor") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 5}),
+                std::vector<int>{-1, -4, 4, 9, 9, 4, -4, -5, 7, 2});
+  Tensor<int> b(Shape(std::vector<dimension_size_t>{2, 5}),
+                std::vector<int>{1, 2, 3, 4, 5, 6, 7, 8, 9, 10});
+  Tensor<int> c(Shape(std::vector<dimension_size_t>{2, 5}));
+  Tensor<int> d(Shape(std::vector<dimension_size_t>{2, 5}));
+  Tensor<int> e(Shape(std::vector<dimension_size_t>{2, 5}));
+  Tensor<int> f(Shape(std::vector<dimension_size_t>{2, 5}),
+                std::vector<int>{-5, 3, 2, 4, 8, 2, -3, 8, 7, 1});
+  Tensor<int> g(Shape(std::vector<dimension_size_t>{2, 5}));
+  Tensor<int> h(Shape(std::vector<dimension_size_t>{1}));
+
+  a.set_requires_grad(true);
+  f.set_requires_grad(true);
+
+  a.add(b, c);
+  a.add(b, d);
+  c.add(d, e);
+  f.add(e, g);
+  g.sum(h);
+
+  REQUIRE_NOTHROW(h.backward());
+
+  auto &a_grad = a.grad();
+  REQUIRE(a_grad.at({0, 0}) == 2);
+  REQUIRE(a_grad.at({0, 1}) == 2);
+  REQUIRE(a_grad.at({0, 2}) == 2);
+  REQUIRE(a_grad.at({0, 3}) == 2);
+  REQUIRE(a_grad.at({0, 4}) == 2);
+  REQUIRE(a_grad.at({1, 0}) == 2);
+  REQUIRE(a_grad.at({1, 1}) == 2);
+  REQUIRE(a_grad.at({1, 2}) == 2);
+  REQUIRE(a_grad.at({1, 3}) == 2);
+  REQUIRE(a_grad.at({1, 4}) == 2);
+
+  auto &f_grad = f.grad();
+  REQUIRE(f_grad.at({0, 0}) == 1);
+  REQUIRE(f_grad.at({0, 1}) == 1);
+  REQUIRE(f_grad.at({0, 2}) == 1);
+  REQUIRE(f_grad.at({0, 3}) == 1);
+  REQUIRE(f_grad.at({0, 4}) == 1);
+  REQUIRE(f_grad.at({1, 0}) == 1);
+  REQUIRE(f_grad.at({1, 1}) == 1);
+  REQUIRE(f_grad.at({1, 2}) == 1);
+  REQUIRE(f_grad.at({1, 3}) == 1);
+  REQUIRE(f_grad.at({1, 4}) == 1);
+
+  REQUIRE_THROWS_AS(b.grad(), std::logic_error);
+  REQUIRE_THROWS_AS(c.grad(), std::logic_error);
+  REQUIRE_THROWS_AS(d.grad(), std::logic_error);
+  REQUIRE_THROWS_AS(e.grad(), std::logic_error);
+  REQUIRE_THROWS_AS(g.grad(), std::logic_error);
+  REQUIRE_THROWS_AS(h.grad(), std::logic_error);
+}
+
+TEST_CASE("backward pass with non-unit tensor throws") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 5}));
+  REQUIRE_THROWS_AS(a.backward(), std::logic_error);
+}
+
+TEST_CASE("checking the gradient before the backward pass throws") {
+  Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 5}));
+  a.set_requires_grad(true);
+  REQUIRE_THROWS_AS(a.grad(), std::logic_error);
+}

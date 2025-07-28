@@ -187,8 +187,12 @@ TEST_CASE("ComputeGraph basic functionality") {
   }
 
   SECTION("Backward pass with requirements") {
-    auto input = ComputeGraphData::create();
-    auto output = ComputeGraphData::create();
+    auto zero_input_called = false;
+    auto input = ComputeGraphData::create(
+        [&zero_input_called]() { zero_input_called = true; });
+    auto zero_output_called = false;
+    auto output = ComputeGraphData::create(
+        [&zero_output_called]() { zero_output_called = true; });
 
     input->set_requires_backward(true);
 
@@ -200,13 +204,23 @@ TEST_CASE("ComputeGraph basic functionality") {
 
     REQUIRE_NOTHROW(graph.backward());
     REQUIRE(backward_called);
+    REQUIRE(!zero_input_called);
+    REQUIRE(zero_output_called);
   }
 
   SECTION("Complex graph with multiple operations") {
-    auto input1 = ComputeGraphData::create();
-    auto input2 = ComputeGraphData::create();
-    auto intermediate = ComputeGraphData::create();
-    auto output = ComputeGraphData::create();
+    auto zero_input1_called = false;
+    auto input1 = ComputeGraphData::create(
+        [&zero_input1_called]() { zero_input1_called = true; });
+    auto zero_input2_called = false;
+    auto input2 = ComputeGraphData::create(
+        [&zero_input2_called]() { zero_input2_called = true; });
+    auto zero_intermediate_called = false;
+    auto intermediate = ComputeGraphData::create(
+        [&zero_intermediate_called]() { zero_intermediate_called = true; });
+    auto zero_output_called = false;
+    auto output = ComputeGraphData::create(
+        [&zero_output_called]() { zero_output_called = true; });
 
     input1->set_requires_backward(true);
     input2->set_requires_backward(true);
@@ -233,6 +247,10 @@ TEST_CASE("ComputeGraph basic functionality") {
     REQUIRE_NOTHROW(graph.backward());
     REQUIRE(op1_called);
     REQUIRE(op2_called);
+    REQUIRE(!zero_input1_called);
+    REQUIRE(!zero_input2_called);
+    REQUIRE(zero_intermediate_called);
+    REQUIRE(zero_output_called);
   }
 
   SECTION("Multiple root nodes error") {
@@ -269,9 +287,15 @@ TEST_CASE("ComputeGraph basic functionality") {
   }
 
   SECTION("Backward pass with skipped nodes") {
-    auto input1 = ComputeGraphData::create();
-    auto input2 = ComputeGraphData::create();
-    auto output = ComputeGraphData::create();
+    auto zero_input1_called = false;
+    auto input1 = ComputeGraphData::create(
+        [&zero_input1_called]() { zero_input1_called = true; });
+    auto zero_input2_called = false;
+    auto input2 = ComputeGraphData::create(
+        [&zero_input2_called]() { zero_input2_called = true; });
+    auto zero_output_called = false;
+    auto output = ComputeGraphData::create(
+        [&zero_output_called]() { zero_output_called = true; });
 
     input1->set_requires_backward(true);
     // input2 does not require backward
@@ -290,6 +314,9 @@ TEST_CASE("ComputeGraph basic functionality") {
     REQUIRE(op1_called);
     REQUIRE(!op2_called); // Should not be called since input2 doesn't require
                           // backward
+    REQUIRE(!zero_input1_called);
+    REQUIRE(!zero_input2_called);
+    REQUIRE(zero_output_called);
   }
 }
 
@@ -306,11 +333,14 @@ TEST_CASE("ComputeGraph null input handling") {
   }
 
   SECTION("Backward pass with root as leaf returns early") {
-    auto root = ComputeGraphData::create();
+    auto zero_root_called = false;
+    auto root = ComputeGraphData::create(
+        [&zero_root_called]() { zero_root_called = true; });
     root->set_requires_backward(true);
     auto graph = ComputeGraph(root);
 
     REQUIRE_NOTHROW(graph.backward());
+    REQUIRE(!zero_root_called);
   }
 }
 
@@ -385,10 +415,18 @@ TEST_CASE("ComputeGraph edge cases") {
   }
 
   SECTION("Graph with in-degree tracking in backward pass") {
-    auto input1 = ComputeGraphData::create();
-    auto input2 = ComputeGraphData::create();
-    auto intermediate = ComputeGraphData::create();
-    auto output = ComputeGraphData::create();
+    auto zero_input1_called = false;
+    auto input1 = ComputeGraphData::create(
+        [&zero_input1_called]() { zero_input1_called = true; });
+    auto zero_input2_called = false;
+    auto input2 = ComputeGraphData::create(
+        [&zero_input2_called]() { zero_input2_called = true; });
+    auto zero_intermediate_called = false;
+    auto intermediate = ComputeGraphData::create(
+        [&zero_intermediate_called]() { zero_intermediate_called = true; });
+    auto zero_output_called = false;
+    auto output = ComputeGraphData::create(
+        [&zero_output_called]() { zero_output_called = true; });
 
     input1->set_requires_backward(true);
     input2->set_requires_backward(true);
@@ -409,6 +447,10 @@ TEST_CASE("ComputeGraph edge cases") {
     REQUIRE_NOTHROW(graph.backward());
     REQUIRE(op1_called);
     REQUIRE(op2_called);
+    REQUIRE(!zero_input1_called);
+    REQUIRE(!zero_input2_called);
+    REQUIRE(zero_intermediate_called);
+    REQUIRE(zero_output_called);
   }
 
   SECTION("Memoization with existing leaves returns early") {
@@ -455,28 +497,48 @@ TEST_CASE("ComputeGraph only calls required handlers during backward pass on "
   //                                  V
   //                                 d41
 
-  auto d11 = ComputeGraphData::create();
+  auto zero_d11_called = false;
+  auto d11 = ComputeGraphData::create(
+      [&zero_d11_called]() { zero_d11_called = true; });
   bool d11_called = false;
-  auto d12 = ComputeGraphData::create();
+  auto zero_d12_called = false;
+  auto d12 = ComputeGraphData::create(
+      [&zero_d12_called]() { zero_d12_called = true; });
   bool d12_called = false;
-  auto d13 = ComputeGraphData::create();
+  auto zero_d13_called = false;
+  auto d13 = ComputeGraphData::create(
+      [&zero_d13_called]() { zero_d13_called = true; });
   bool d13_called = false;
-  auto d14 = ComputeGraphData::create();
+  auto zero_d14_called = false;
+  auto d14 = ComputeGraphData::create(
+      [&zero_d14_called]() { zero_d14_called = true; });
   bool d14_called = false;
-  auto d15 = ComputeGraphData::create();
+  auto zero_d15_called = false;
+  auto d15 = ComputeGraphData::create(
+      [&zero_d15_called]() { zero_d15_called = true; });
   bool d15_called = false;
-  auto d16 = ComputeGraphData::create();
+  auto zero_d16_called = false;
+  auto d16 = ComputeGraphData::create(
+      [&zero_d16_called]() { zero_d16_called = true; });
   bool d16_called = false;
 
-  auto d21 = ComputeGraphData::create();
+  auto zero_d21_called = false;
+  auto d21 = ComputeGraphData::create(
+      [&zero_d21_called]() { zero_d21_called = true; });
   bool d21_called = false;
-  auto d22 = ComputeGraphData::create();
+  auto zero_d22_called = false;
+  auto d22 = ComputeGraphData::create(
+      [&zero_d22_called]() { zero_d22_called = true; });
   bool d22_called = false;
 
-  auto d31 = ComputeGraphData::create();
+  auto zero_d31_called = false;
+  auto d31 = ComputeGraphData::create(
+      [&zero_d31_called]() { zero_d31_called = true; });
   bool d31_called = false;
 
-  auto d41 = ComputeGraphData::create();
+  auto zero_d41_called = false;
+  auto d41 = ComputeGraphData::create(
+      [&zero_d41_called]() { zero_d41_called = true; });
   bool d41_called = false;
 
   auto o11 = ComputeGraphOperation::create(
@@ -526,6 +588,23 @@ TEST_CASE("ComputeGraph only calls required handlers during backward pass on "
   REQUIRE(!d15_called);
   REQUIRE(!d16_called);
   REQUIRE(!d22_called);
+
+  // None of the leaves should have their zero grad handler called.
+  REQUIRE(!zero_d11_called);
+  REQUIRE(!zero_d12_called);
+  REQUIRE(!zero_d13_called);
+  REQUIRE(!zero_d14_called);
+  REQUIRE(!zero_d15_called);
+  REQUIRE(!zero_d16_called);
+
+  // The nodes that do not require a backward pass should not have their zero
+  // grad handler called.
+  REQUIRE(!zero_d22_called);
+
+  // All other nodes should have their zero grad handler called.
+  REQUIRE(zero_d21_called);
+  REQUIRE(zero_d31_called);
+  REQUIRE(zero_d41_called);
 }
 
 TEST_CASE("ComputeGraphOperation with empty function as backward handler") {
@@ -625,15 +704,12 @@ TEST_CASE("ComputeGraph reset") {
     REQUIRE(data->is_root());
   }
 
-  // The data nodes that require a backward pass should have their zero grad
-  // handler called.
+  // The leaf data nodes that require a backward pass should have their zero
+  // grad handler called.
   const std::initializer_list<
       std::pair<std::shared_ptr<ComputeGraphData>, bool>>
       data_zero_grad_called = {{d12, d12_zero_grad_called},
-                               {d14, d14_zero_grad_called},
-                               {d21, d21_zero_grad_called},
-                               {d31, d31_zero_grad_called},
-                               {d41, d41_zero_grad_called}};
+                               {d14, d14_zero_grad_called}};
   for (const auto &[data, zero_grad_called] : data_zero_grad_called) {
     REQUIRE(zero_grad_called);
   }
@@ -642,11 +718,11 @@ TEST_CASE("ComputeGraph reset") {
   // zero grad handler called.
   const std::initializer_list<
       std::pair<std::shared_ptr<ComputeGraphData>, bool>>
-      data_zero_grad_not_called = {{d11, d11_zero_grad_called},
-                                   {d13, d13_zero_grad_called},
-                                   {d15, d15_zero_grad_called},
-                                   {d16, d16_zero_grad_called},
-                                   {d22, d22_zero_grad_called}};
+      data_zero_grad_not_called = {
+          {d11, d11_zero_grad_called}, {d13, d13_zero_grad_called},
+          {d15, d15_zero_grad_called}, {d16, d16_zero_grad_called},
+          {d21, d21_zero_grad_called}, {d22, d22_zero_grad_called},
+          {d31, d31_zero_grad_called}, {d41, d41_zero_grad_called}};
   for (const auto &[data, zero_grad_called] : data_zero_grad_not_called) {
     REQUIRE(!zero_grad_called);
   }

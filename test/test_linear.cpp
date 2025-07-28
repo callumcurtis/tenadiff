@@ -12,11 +12,11 @@ TEST_CASE("linear layer forward pass") {
   Linear<float>::Biases biases(
       Tensor<float>(Shape(std::vector<dimension_size_t>{1, 5}),
                     std::vector<float>{16, 17, 18, 19, 20}));
-  Linear<float> linear(weights, biases, 4);
+  Linear<float> linear(std::move(weights), std::move(biases), 4);
   Tensor<float> input(
       Shape(std::vector<dimension_size_t>{4, 3}),
       std::vector<float>{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12});
-  Tensor<float> output = linear(input);
+  Tensor<float> &output = linear(input);
   REQUIRE(output.shape() == Shape(std::vector<dimension_size_t>{4, 5}));
   const float eps = 1e-6;
   REQUIRE(output.at(std::vector<dimension_size_t>{0, 0}) ==
@@ -67,7 +67,8 @@ TEST_CASE(
       Tensor<float>(Shape(std::vector<dimension_size_t>{3, 5})));
   Linear<float>::Biases biases(
       Tensor<float>(Shape(std::vector<dimension_size_t>{1, 4})));
-  REQUIRE_THROWS_AS(Linear<float>(weights, biases, 4), std::invalid_argument);
+  REQUIRE_THROWS_AS(Linear<float>(std::move(weights), std::move(biases), 4),
+                    std::invalid_argument);
 }
 
 TEST_CASE("linear layer with 1D weights is invalid") {

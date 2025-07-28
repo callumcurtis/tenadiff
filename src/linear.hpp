@@ -20,8 +20,12 @@ public:
   // The biases must be of size (1, output_size).
   // The batch size is the number of examples in the input tensor
   // during the forward pass.
-  explicit Linear(Linear::Weights weights, Linear::Biases biases,
-                  dimension_size_t batch_size)
+  explicit Linear(
+      Linear::Weights &&
+          weights, // NOLINT(cppcoreguidelines-rvalue-reference-param-not-moved)
+      Linear::Biases &&
+          biases, // NOLINT(cppcoreguidelines-rvalue-reference-param-not-moved)
+      dimension_size_t batch_size)
       : weights_(std::move(weights.tensor_)),
         biases_(biases.tensor_.broadcast(
             {batch_size, biases.tensor_.shape().numel()})),
@@ -39,7 +43,7 @@ public:
   // The input must be of shape (batch_size, input_size).
   // The output will be of shape (batch_size, output_size).
   // The returned tensor will be modified in-place during each forward pass.
-  [[nodiscard]] auto operator()(const Tensor<T> &input) -> const Tensor<T> & {
+  [[nodiscard]] auto operator()(Tensor<T> &input) -> Tensor<T> & {
     return input.matmul(weights_, matmul_out_).add(biases_, add_out_);
   }
 
@@ -53,7 +57,7 @@ public:
     Weights() = delete;
 
     // Constructs a weights object with the given weights.
-    explicit Weights(Tensor<T> weights) : tensor_(std::move(weights)) {
+    explicit Weights(Tensor<T> &&weights) : tensor_(std::move(weights)) {
       if (tensor_.shape().numdim() != 2) {
         throw std::invalid_argument("The weights must be a 2D tensor.");
       }
@@ -73,7 +77,7 @@ public:
     Biases() = delete;
 
     // Constructs a biases object with the given biases.
-    explicit Biases(Tensor<T> biases) : tensor_(std::move(biases)) {
+    explicit Biases(Tensor<T> &&biases) : tensor_(std::move(biases)) {
       if (tensor_.shape().numdim() != 2 || tensor_.shape()[0] != 1) {
         throw std::invalid_argument(
             "The biases must be a 2D tensor with a single row.");

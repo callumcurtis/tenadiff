@@ -39,7 +39,7 @@ ComputeGraph::ComputeGraph(std::shared_ptr<ComputeGraphData> root)
 
   // Populate requires_backward_ using DFS from each of the leaves to the root.
   // At the same time, check that there is exactly one root node.
-  for (const auto &leaf : leaves()) {
+  for (const auto &leaf : leaves_) {
     std::vector<std::shared_ptr<ComputeGraphData>> frontier;
     frontier.push_back(leaf);
 
@@ -104,6 +104,7 @@ auto ComputeGraph::backward() const -> void {
         frontier.push_back(parent.get());
       }
     }
+    data->zero_grad();
   }
 }
 
@@ -134,7 +135,9 @@ auto ComputeGraph::reset() -> void {
   while (!frontier.empty()) {
     auto data = frontier.back();
     frontier.pop_back();
-    if (requires_backward(data)) {
+    if (data->is_leaf() && data->requires_backward()) {
+      // Non-leaf data nodes have their gradients zeroed during the backward
+      // pass.
       data->zero_grad();
     }
     if (!data->is_leaf()) {

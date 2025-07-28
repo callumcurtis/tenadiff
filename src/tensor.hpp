@@ -3,6 +3,7 @@
 #include <cassert>
 #include <cmath>
 #include <initializer_list>
+#include <memory>
 #include <numeric>
 #include <span>
 #include <stdexcept>
@@ -10,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "graph.hpp"
 #include "shape.hpp"
 
 // Tensor describes a multi-dimensional array of elements of type T.
@@ -25,9 +27,11 @@ public:
   Tensor() = delete;
 
   // Constructs a tensor with the given shape and data.
+  //
+  // A data node is automatically created for the tensor.
   Tensor(Shape shape, std::vector<T> data)
       : shape_(std::move(shape)), data_(std::move(data)),
-        strides_(shape_.numdim()) {
+        strides_(shape_.numdim()), node_(ComputeGraphData::create()) {
     if (shape_.numel() == 0) {
       throw std::invalid_argument("The tensor is empty.");
     }
@@ -90,7 +94,7 @@ public:
   // output tensor.
   //
   // Returns the output tensor to enable method chaining.
-  auto matmul(const Tensor &other, Tensor &out) const -> Tensor & {
+  auto matmul(Tensor &other, Tensor &out) -> Tensor & {
     return matmul_(other, out);
   }
 
@@ -98,7 +102,17 @@ public:
   // tensor.
   //
   // Returns the output tensor to enable method chaining.
-  auto add(const Tensor &other, Tensor &out) const -> Tensor & {
+  auto add(Tensor &other, Tensor &out) -> Tensor & {
+    ComputeGraphOperation::create(
+        {
+            {this->node_,
+             [this, &out]() { this->ensured_gradient().add_(*out.gradient_); }},
+            {other.node_,
+             [&other, &out]() {
+               other.ensured_gradient().add_(*out.gradient_);
+             }},
+        },
+        {out.node_});
     return add_(other, out);
   }
 
@@ -208,7 +222,7 @@ public:
   // The output tensor must have the same shape as the current tensor.
   //
   // Returns the output tensor to enable method chaining.
-  auto relu(Tensor &out) const -> Tensor & { return relu_(out); }
+  auto relu(Tensor &out) -> Tensor & { return relu_(out); }
 
   // Apply the softmax function over the given dimension of the tensor and
   // store the result in an output tensor.
@@ -222,7 +236,7 @@ public:
   // The output tensor must have the same shape as the current tensor.
   //
   // Returns the output tensor to enable method chaining.
-  auto softmax(const dimension_count_t dim, Tensor &out) const -> Tensor & {
+  auto softmax(const dimension_count_t dim, Tensor &out) -> Tensor & {
     return softmax_(dim, out);
   }
 
@@ -232,7 +246,7 @@ public:
   // The output tensor must have the same shape as the current tensor.
   //
   // Returns the output tensor to enable method chaining.
-  auto log(Tensor &out) const -> Tensor & { return log_(out); }
+  auto log(Tensor &out) -> Tensor & { return log_(out); }
 
   // Element-wise multiply the tensor with another tensor and store the result
   // in an output tensor.
@@ -240,23 +254,99 @@ public:
   // The operand and output tensors must have the same shape.
   //
   // Returns the output tensor to enable method chaining.
-  auto mul(const Tensor &other, Tensor &out) const -> Tensor & {
-    return mul_(other, out);
-  }
+  auto mul(Tensor &other, Tensor &out) -> Tensor & { return mul_(other, out); }
 
   // Negate the tensor and store the result in an output tensor.
   //
   // The output tensor must have the same shape as the current tensor.
   //
   // Returns the output tensor to enable method chaining.
-  auto neg(Tensor &out) const -> Tensor & { return neg_(out); }
+  auto neg(Tensor &out) -> Tensor & { return neg_(out); }
 
   // Sum the tensor and store the result in an output tensor.
   //
   // The output tensor must be a 1-dimensional tensor of size 1.
   //
   // Returns the output tensor to enable method chaining.
-  auto sum(Tensor &out) const -> Tensor & { return sum_(out); }
+  auto sum(Tensor &out) -> Tensor & {
+    ComputeGraphOperation::create(
+        {
+            {this->node_,
+             [this, &out]() {
+               // TODO: expand add_ to support zero-copy broadcasting.
+               auto &gradient = this->ensured_gradient();
+               for (dimension_size_t i = 0; i < gradient.shape_.numel(); ++i) {
+                 gradient.data_[i] += out.gradient_->data_[0];
+               }
+             }},
+        },
+        {out.node_});
+    return sum_(out);
+  }
+
+  // Set whether the tensor requires a gradient.
+  //
+  // If the tensor is not a leaf in the compute graph, a logic error is thrown.
+  auto set_requires_grad(bool requires_grad) -> void {
+    node_->set_requires_backward(requires_grad);
+  }
+
+  // Check whether the tensor requires a gradient.
+  //
+  // If the tensor is not a leaf in the compute graph, a logic error is thrown.
+  [[nodiscard]] auto requires_grad() const -> bool {
+    return node_->requires_backward();
+  }
+
+  // Return the gradient of the tensor from the last backward pass.
+  //
+  // Only leaf tensors requiring a gradient will have their gradients
+  // persisted. If the tensor is not a leaf, a logic error is thrown.
+  // If the tensor does not require a gradient, a logic error is thrown.
+  // If the tensor does not have a gradient from a backward pass, a logic error
+  // is thrown.
+  [[nodiscard]] auto grad() -> Tensor<T> & {
+    if (!node_->is_leaf()) {
+      throw std::logic_error(
+          "Only leaf tensors have their gradients persisted.");
+    }
+    if (!requires_grad()) {
+      throw std::logic_error("The tensor does not require a gradient.");
+    }
+    if (!gradient_) {
+      throw std::logic_error("The tensor does not have a gradient.");
+    }
+    return *gradient_;
+  }
+
+  // Zero the gradient of the tensor from the last backward pass.
+  //
+  // If the tensor is eligible to have its gradient persisted,
+  // the gradient is zeroed. Otherwise, the gradient is reset to empty.
+  // If the tensor does not have a gradient from a backward pass,
+  // a logic error is thrown.
+  auto zero_grad() -> void {
+    if (!gradient_) {
+      throw std::logic_error("The tensor does not have a gradient.");
+    }
+    if (node_->is_leaf() && requires_grad()) {
+      gradient_->zero_();
+    } else {
+      gradient_.reset(nullptr);
+    }
+  }
+
+  // Perform the backward pass, rooted at the tensor.
+  //
+  // The tensor must be a 1-dimensional tensor of size 1.
+  auto backward() -> void {
+    if (shape_ != Shape{1}) {
+      throw std::invalid_argument(
+          "The tensor must be a 1-dimensional tensor of size 1.");
+    }
+    gradient_ = std::make_unique<Tensor<T>>(shape_, std::vector<T>{1});
+    ComputeGraph(node_).backward();
+  }
 
 private:
   // The shape of the tensor.
@@ -273,6 +363,22 @@ private:
   // of all dimensions from the given dimension to the last dimension.
   // The last dimension has a stride of 1, as it is contiguous in memory.
   std::vector<dimension_size_t> strides_;
+
+  // The data node representing the tensor in the compute graph.
+  //
+  // Each tensor has an associated data node.
+  // The lifetime of the data node matches the lifetime of the tensor.
+  // The data node is attached to other nodes during the forward pass.
+  // After the backward pass and before the next forward pass, the data node
+  // should be detached from the compute graph by resetting the compute graph.
+  std::shared_ptr<ComputeGraphData> node_;
+
+  // The gradient of the tensor.
+  //
+  // During the backward pass, gradients are moved through inner nodes
+  // toward the leaves. The gradient is only persisted for leaf tensors
+  // requiring a gradient.
+  std::unique_ptr<Tensor<T>> gradient_;
 
   auto matmul_(const Tensor &other, Tensor &out) const -> Tensor & {
     // The output tensor must not be either of the input tensors.
@@ -334,6 +440,8 @@ private:
     }
     return out;
   }
+
+  auto add_(const Tensor &other) -> Tensor & { return add_(other, *this); }
 
   auto relu_(Tensor &out) const -> Tensor & {
     if (shape_ != out.shape_) {
@@ -430,5 +538,16 @@ private:
     }
     out.data_[0] = std::reduce(data_.begin(), data_.end());
     return out;
+  }
+
+  // Fill the tensor with zeros in-place.
+  auto zero_() -> void { std::fill(data_.begin(), data_.end(), T(0)); }
+
+  // Returns the tensor's gradient, creating it if it does not exist.
+  [[nodiscard]] auto ensured_gradient() -> Tensor<T> & {
+    if (!gradient_) {
+      gradient_ = std::make_unique<Tensor<T>>(shape_);
+    }
+    return *gradient_;
   }
 };

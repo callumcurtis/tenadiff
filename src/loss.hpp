@@ -32,8 +32,8 @@ public:
   // The targets must be of size (batch_size, num_classes).
   // The output will be of size (batch_size, num_classes).
   // The returned tensor will be modified in-place during each forward pass.
-  [[nodiscard]] auto operator()(const Predictions &predictions,
-                                const Targets &targets) -> const Tensor<T> & {
+  [[nodiscard]] auto operator()(Predictions predictions, Targets targets)
+      -> Tensor<T> & {
     if (predictions.tensor_.shape() != targets.tensor_.shape()) {
       throw std::invalid_argument("The predictions and targets must have the "
                                   "same shape.");
@@ -51,6 +51,10 @@ public:
 
   // Predictions is a wrapper around a tensor that represents the predictions of
   // a model.
+  //
+  // The passed tensor must live at least as long as the wrapper.
+  // The wrapper is only intended to disambiguate the tensors
+  // passed to the cross-entropy loss function.
   class Predictions {
     friend class CrossEntropyLoss;
 
@@ -59,19 +63,23 @@ public:
     Predictions() = delete;
 
     // Constructs a predictions object with the given predictions.
-    explicit Predictions(Tensor<T> predictions)
-        : tensor_(std::move(predictions)) {
+    explicit Predictions(Tensor<T> &predictions) : tensor_(predictions) {
       if (tensor_.shape().numdim() != 2) {
         throw std::invalid_argument("The predictions must be a 2D tensor.");
       }
     }
 
   private:
-    Tensor<T> tensor_;
+    Tensor<T>
+        &tensor_; // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
   };
 
   // Targets is a wrapper around a tensor that represents the targets of
   // the cross-entropy loss function.
+  //
+  // The passed tensor must live at least as long as the wrapper.
+  // The wrapper is only intended to disambiguate the tensors
+  // passed to the cross-entropy loss function.
   class Targets {
     friend class CrossEntropyLoss;
 
@@ -80,14 +88,15 @@ public:
     Targets() = delete;
 
     // Constructs a targets object with the given targets.
-    explicit Targets(Tensor<T> targets) : tensor_(std::move(targets)) {
+    explicit Targets(Tensor<T> &targets) : tensor_(targets) {
       if (tensor_.shape().numdim() != 2) {
         throw std::invalid_argument("The targets must be a 2D tensor.");
       }
     }
 
   private:
-    Tensor<T> tensor_;
+    Tensor<T>
+        &tensor_; // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
   };
 
 private:

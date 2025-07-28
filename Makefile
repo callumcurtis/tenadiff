@@ -20,7 +20,7 @@ generate-coverage:
 verify:
 	find src test -type f \( -name "*.cpp" -o -name "*.hpp" \) | xargs --no-run-if-empty clang-format --dry-run --Werror
 	$(MAKE) generate-coverage
-	lcov --summary coverage/coverage.info --fail-under-lines 100
+	lcov --summary coverage/coverage.info --fail-under-lines 100 --ignore-errors inconsistent
 	git diff --name-only HEAD | grep -E 'src/.*\.cpp$$|src/.*\.hpp$$' | xargs --no-run-if-empty -n 1 -P 8 clang-tidy
 
 coverage: generate-coverage
