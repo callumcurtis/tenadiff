@@ -21,6 +21,10 @@
 // During creation, data is provided as a flat array in row-major order.
 // After creation, elements are accessed using a multi-dimensional index.
 // A tensor must have at least one element.
+//
+// All public instance methods register the tensor with the compute graph.
+// For this reason, all public instance methods are non-const, as the tensor
+// must be registered as non-const for the backward pass.
 template <typename T> class Tensor {
 public:
   // No default constructor.
@@ -90,6 +94,120 @@ public:
     return at(std::span<const dimension_size_t>(index.begin(), index.size()));
   }
 
+  // Broadcast returns a new tensor by broadcasting the source tensor to the
+  // target shape.
+  //
+  // The source tensor's shape and the target shape must be compatible for
+  // broadcasting. The two shapes are compatible if the source shape has the
+  // same number of dimensions as the target shape, and each dimension in the
+  // source shape is either equal to the corresponding dimension in the target
+  // shape, or is 1.
+  //
+  // For example, a tensor with shape [2, 1, 3] can be broadcast to a tensor
+  // with shape [2, 2, 3] by replicating the elements of the tensor along the
+  // second dimension.
+  //
+  // This definition of broadcasting aligns with NumPy's broadcasting rules:
+  // https://github.com/numpy/numpy/blob/08916dc1f34de32ccce6b1018613de98c3cc68ff/doc/source/user/basics.broadcasting.rst?plain=1#L68
+  //
+  // PyTorch achieves broadcasting using views that provide a reshaped
+  // representation of the underlying storage. We opt for a simpler approach
+  // and materialize a new tensor.
+  //
+  // This method is static to indicate that the compute graph is not affected
+  // by the broadcast operation. This method is intended to be called once to
+  // create an input tensor with the correct shape before training, and is not
+  // intended to be called during each forward pass.
+  [[nodiscard]] static auto broadcast(const Tensor &source, const Shape &shape)
+      -> Tensor {
+    // TODO: move to an instance method that is included in the compute graph.
+
+    if (source.shape_.numdim() != shape.numdim()) {
+      throw std::invalid_argument("Cannot broadcast: source shape " +
+                                  source.shape_.to_string() +
+                                  " and target shape " + shape.to_string() +
+                                  " must have the same "
+                                  "number of dimensions.");
+    }
+
+    // Check that the source shape is compatible with the target shape.
+    for (dimension_count_t i = 0; i < source.shape_.numdim(); ++i) {
+      const dimension_size_t source_dim_val = source.shape_[i];
+      const dimension_size_t target_dim_val = shape[i];
+
+      if (source_dim_val != 1 && source_dim_val != target_dim_val) {
+        throw std::invalid_argument(
+            "Shapes are not compatible under the given "
+            "broadcasting rules: dimension mismatch at "
+            "index " +
+            std::to_string(i) + " (source: " + std::to_string(source_dim_val) +
+            ", target: " + std::to_string(target_dim_val) + ").");
+      }
+    }
+
+    // TODO: instead of copying to a different tensor, return a view of the
+    // source tensor. This would require separating tensor storage from the
+    // view.
+
+    Tensor<T> target(shape);
+    std::vector<dimension_size_t> target_idx(shape.numdim(), 0);
+    dimension_size_t flat_source_idx = 0;
+
+    // TODO: iterate over the source tensor for better cache locality.
+    for (dimension_size_t flat_target_idx = 0; flat_target_idx < shape.numel();
+         ++flat_target_idx) {
+      target.data_[flat_target_idx] = source.data_[flat_source_idx];
+
+      for (dimension_count_t dim_idx = shape.numdim(); dim_idx-- > 0;) {
+        if (source.shape_[dim_idx] != 1) {
+          flat_source_idx += source.strides_[dim_idx];
+        }
+        ++target_idx[dim_idx];
+        if (target_idx[dim_idx] < shape[dim_idx]) {
+          break;
+        }
+        if (source.shape_[dim_idx] != 1) {
+          flat_source_idx -= target_idx[dim_idx] * source.strides_[dim_idx];
+        }
+        target_idx[dim_idx] = 0;
+      }
+    }
+    return target;
+  }
+
+  // Transpose returns a new tensor by transposing the source tensor.
+  //
+  // The source tensor must be 2-dimensional.
+  //
+  // PyTorch achieves transpose using views that provide a re-strided
+  // representation of the underlying storage. We opt for a simpler approach
+  // and materialize a new tensor.
+  //
+  // This method is static to indicate that the compute graph is not affected
+  // by the transpose operation. This method is intended to be called once to
+  // create an input tensor with the correct shape before training, and is not
+  // intended to be called during each forward pass.
+  [[nodiscard]] static auto transpose(const Tensor &source) -> Tensor {
+    // TODO: move to an instance method that is included in the compute graph.
+
+    if (source.shape_.numdim() != 2) {
+      throw std::invalid_argument("The source tensor must be 2-dimensional.");
+    }
+
+    // TODO: instead of copying to a different tensor, return a view of the
+    // source tensor. This would require separating tensor storage from the
+    // view.
+
+    Tensor<T> out(Shape{source.shape_[1], source.shape_[0]});
+
+    for (dimension_size_t i = 0; i < source.shape_.numel(); ++i) {
+      const dimension_size_t row = i / source.shape_[1];
+      const dimension_size_t col = i % source.shape_[1];
+      out.data_[(col * source.shape_[0]) + row] = source.data_[i];
+    }
+    return out;
+  }
+
   // Matrix multiply the tensor with another tensor and store the result in an
   // output tensor.
   //
@@ -114,106 +232,6 @@ public:
         },
         {out.node_});
     return add_(other, out);
-  }
-
-  // Broadcast returns a new tensor by broadcasting the current tensor to the
-  // target shape.
-  //
-  // The source tensor's shape and the target shape must be compatible for
-  // broadcasting. The two shapes are compatible if the source shape has the
-  // same number of dimensions as the target shape, and each dimension in the
-  // source shape is either equal to the corresponding dimension in the target
-  // shape, or is 1.
-  //
-  // For example, a tensor with shape [2, 1, 3] can be broadcast to a tensor
-  // with shape [2, 2, 3] by replicating the elements of the tensor along the
-  // second dimension.
-  //
-  // This definition of broadcasting aligns with NumPy's broadcasting rules:
-  // https://github.com/numpy/numpy/blob/08916dc1f34de32ccce6b1018613de98c3cc68ff/doc/source/user/basics.broadcasting.rst?plain=1#L68
-  //
-  // PyTorch achieves broadcasting using views that provide a reshaped
-  // representation of the underlying storage. We opt for a simpler approach
-  // and materialize a new tensor.
-  [[nodiscard]] auto broadcast(const Shape &shape) const -> Tensor {
-    if (shape_.numdim() != shape.numdim()) {
-      throw std::invalid_argument("Cannot broadcast: source shape " +
-                                  shape_.to_string() + " and target shape " +
-                                  shape.to_string() +
-                                  " must have the same "
-                                  "number of dimensions.");
-    }
-
-    // Check that the source shape is compatible with the target shape.
-    for (dimension_count_t i = 0; i < shape_.numdim(); ++i) {
-      const dimension_size_t source_dim_val = shape_[i];
-      const dimension_size_t target_dim_val = shape[i];
-
-      if (source_dim_val != 1 && source_dim_val != target_dim_val) {
-        throw std::invalid_argument(
-            "Shapes are not compatible under the given "
-            "broadcasting rules: dimension mismatch at "
-            "index " +
-            std::to_string(i) + " (source: " + std::to_string(source_dim_val) +
-            ", target: " + std::to_string(target_dim_val) + ").");
-      }
-    }
-
-    Tensor<T> target(shape);
-    std::vector<dimension_size_t> target_idx(shape.numdim(), 0);
-    dimension_size_t flat_source_idx = 0;
-
-    // TODO: iterate over the source tensor for better cache locality.
-    for (dimension_size_t flat_target_idx = 0; flat_target_idx < shape.numel();
-         ++flat_target_idx) {
-      target.data_[flat_target_idx] = data_[flat_source_idx];
-
-      for (dimension_count_t dim_idx = shape.numdim(); dim_idx-- > 0;) {
-        if (shape_[dim_idx] != 1) {
-          flat_source_idx += strides_[dim_idx];
-        }
-        ++target_idx[dim_idx];
-        if (target_idx[dim_idx] < shape[dim_idx]) {
-          break;
-        }
-        if (shape_[dim_idx] != 1) {
-          flat_source_idx -= target_idx[dim_idx] * strides_[dim_idx];
-        }
-        target_idx[dim_idx] = 0;
-      }
-    }
-    return target;
-  }
-
-  // Transpose the tensor and store the result in an output tensor.
-  //
-  // The current tensor must be 2-dimensional. The output tensor
-  // must have the correct shape to store the transposed elements.
-  //
-  // Returns the output tensor to enable method chaining.
-  //
-  // TODO: instead of copying to a different tensor, return a view of the
-  // current tensor. This would require separating tensor storage from the
-  // view.
-  auto transpose(Tensor &out) const -> Tensor & {
-    if (shape_.numdim() != 2) {
-      throw std::invalid_argument("The source tensor must be 2-dimensional.");
-    }
-    if (out.shape_[0] != shape_[1] || out.shape_[1] != shape_[0]) {
-      throw std::invalid_argument(
-          "The output tensor must have the correct shape to store the "
-          "transposed elements: received " +
-          out.shape_.to_string() + ", expected " +
-          Shape(std::vector<dimension_size_t>{shape_[1], shape_[0]})
-              .to_string() +
-          ".");
-    }
-    for (dimension_size_t i = 0; i < shape_.numel(); ++i) {
-      const dimension_size_t row = i / shape_[1];
-      const dimension_size_t col = i % shape_[1];
-      out.data_[(col * shape_[0]) + row] = data_[i];
-    }
-    return out;
   }
 
   // Apply the ReLU function element-wise to the tensor and store the result

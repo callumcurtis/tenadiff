@@ -27,8 +27,8 @@ public:
           biases, // NOLINT(cppcoreguidelines-rvalue-reference-param-not-moved)
       dimension_size_t batch_size)
       : weights_(std::move(weights.tensor_)),
-        biases_(biases.tensor_.broadcast(
-            {batch_size, biases.tensor_.shape().numel()})),
+        biases_(Tensor<T>::broadcast(
+            biases.tensor_, {batch_size, biases.tensor_.shape().numel()})),
         matmul_out_(Tensor<T>(Shape{batch_size, weights_.shape()[1]})),
         add_out_(Tensor<T>(Shape{batch_size, weights_.shape()[1]})) {
     if (weights_.shape()[1] != biases_.shape()[1]) {

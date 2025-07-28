@@ -151,7 +151,8 @@ TEST_CASE(
 TEST_CASE("broadcasting a tensor from 1x3 to 3x3") {
   Tensor<int> a(Shape(std::vector<dimension_size_t>{1, 3}),
                 std::vector<int>{1, 2, 3});
-  Tensor<int> b = a.broadcast(Shape(std::vector<dimension_size_t>{3, 3}));
+  Tensor<int> b =
+      Tensor<int>::broadcast(a, Shape(std::vector<dimension_size_t>{3, 3}));
   REQUIRE(b.shape() == Shape(std::vector<dimension_size_t>{3, 3}));
   REQUIRE(b.at(std::vector<dimension_size_t>{0, 0}) == 1);
   REQUIRE(b.at(std::vector<dimension_size_t>{0, 1}) == 2);
@@ -167,7 +168,8 @@ TEST_CASE("broadcasting a tensor from 1x3 to 3x3") {
 TEST_CASE("broadcasting a tensor from 2x1 to 2x3") {
   Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 1}),
                 std::vector<int>{1, 2});
-  Tensor<int> b = a.broadcast(Shape(std::vector<dimension_size_t>{2, 3}));
+  Tensor<int> b =
+      Tensor<int>::broadcast(a, Shape(std::vector<dimension_size_t>{2, 3}));
   REQUIRE(b.shape() == Shape(std::vector<dimension_size_t>{2, 3}));
   REQUIRE(b.at(std::vector<dimension_size_t>{0, 0}) == 1);
   REQUIRE(b.at(std::vector<dimension_size_t>{0, 1}) == 1);
@@ -180,7 +182,8 @@ TEST_CASE("broadcasting a tensor from 2x1 to 2x3") {
 TEST_CASE("broadcasting a tensor from 2x1x3 to 2x2x3") {
   Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 1, 3}),
                 std::vector<int>{1, 2, 3, 4, 5, 6});
-  Tensor<int> b = a.broadcast(Shape(std::vector<dimension_size_t>{2, 2, 3}));
+  Tensor<int> b =
+      Tensor<int>::broadcast(a, Shape(std::vector<dimension_size_t>{2, 2, 3}));
   REQUIRE(b.shape() == Shape(std::vector<dimension_size_t>{2, 2, 3}));
   REQUIRE(b.at(std::vector<dimension_size_t>{0, 0, 0}) == 1);
   REQUIRE(b.at(std::vector<dimension_size_t>{0, 0, 1}) == 2);
@@ -199,7 +202,8 @@ TEST_CASE("broadcasting a tensor from 2x1x3 to 2x2x3") {
 TEST_CASE("broadcasting a tensor from 1x3x1 to 2x3x3") {
   Tensor<int> a(Shape(std::vector<dimension_size_t>{1, 3, 1}),
                 std::vector<int>{1, 2, 3});
-  Tensor<int> b = a.broadcast(Shape(std::vector<dimension_size_t>{2, 3, 3}));
+  Tensor<int> b =
+      Tensor<int>::broadcast(a, Shape(std::vector<dimension_size_t>{2, 3, 3}));
   REQUIRE(b.shape() == Shape(std::vector<dimension_size_t>{2, 3, 3}));
   REQUIRE(b.at(std::vector<dimension_size_t>{0, 0, 0}) == 1);
   REQUIRE(b.at(std::vector<dimension_size_t>{0, 0, 1}) == 1);
@@ -223,7 +227,8 @@ TEST_CASE("broadcasting a tensor from 1x3x1 to 2x3x3") {
 
 TEST_CASE("broadcasting a tensor from 1 to 8") {
   Tensor<int> a(Shape(std::vector<dimension_size_t>{1}), std::vector<int>{1});
-  Tensor<int> b = a.broadcast(Shape(std::vector<dimension_size_t>{8}));
+  Tensor<int> b =
+      Tensor<int>::broadcast(a, Shape(std::vector<dimension_size_t>{8}));
   REQUIRE(b.shape() == Shape(std::vector<dimension_size_t>{8}));
   REQUIRE(b.at(std::vector<dimension_size_t>{0}) == 1);
   REQUIRE(b.at(std::vector<dimension_size_t>{1}) == 1);
@@ -238,14 +243,16 @@ TEST_CASE("broadcasting a tensor from 1 to 8") {
 TEST_CASE("broadcasting a tensor from 3x2 to 3x3 fails") {
   Tensor<int> a(Shape(std::vector<dimension_size_t>{3, 2}),
                 std::vector<int>(6));
-  REQUIRE_THROWS_AS(a.broadcast(Shape(std::vector<dimension_size_t>{3, 3})),
-                    std::invalid_argument);
+  REQUIRE_THROWS_AS(
+      Tensor<int>::broadcast(a, Shape(std::vector<dimension_size_t>{3, 3})),
+      std::invalid_argument);
 }
 
 TEST_CASE("broadcasting a tensor to the same shape is a copy") {
   Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 2}),
                 std::vector<int>{1, 2, 3, 4});
-  Tensor<int> b = a.broadcast(Shape(std::vector<dimension_size_t>{2, 2}));
+  Tensor<int> b =
+      Tensor<int>::broadcast(a, Shape(std::vector<dimension_size_t>{2, 2}));
   REQUIRE(&b != &a);
   REQUIRE(b.shape() == Shape(std::vector<dimension_size_t>{2, 2}));
   REQUIRE(b.at(std::vector<dimension_size_t>{0, 0}) == 1);
@@ -257,8 +264,9 @@ TEST_CASE("broadcasting a tensor to the same shape is a copy") {
 TEST_CASE("broadcasting tensors to shape with different number of dimensions") {
   Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 1}),
                 std::vector<int>{1, 2});
-  REQUIRE_THROWS_AS(a.broadcast(Shape(std::vector<dimension_size_t>{2, 3, 1})),
-                    std::invalid_argument);
+  REQUIRE_THROWS_AS(
+      Tensor<int>::broadcast(a, Shape(std::vector<dimension_size_t>{2, 3, 1})),
+      std::invalid_argument);
 }
 
 TEST_CASE("adding two tensors with compatible dimensions") {
@@ -295,8 +303,7 @@ TEST_CASE("adding two tensors into an incompatible output tensor") {
 TEST_CASE("transpose a square-ish 2D tensor") {
   Tensor<int> a(Shape(std::vector<dimension_size_t>{4, 3}),
                 std::vector<int>{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12});
-  Tensor<int> b(Shape(std::vector<dimension_size_t>{3, 4}));
-  a.transpose(b);
+  Tensor<int> b = Tensor<int>::transpose(a);
   REQUIRE(b.shape() == Shape(std::vector<dimension_size_t>{3, 4}));
   REQUIRE(b.at(std::vector<dimension_size_t>{0, 0}) == 1);
   REQUIRE(b.at(std::vector<dimension_size_t>{0, 1}) == 4);
@@ -315,8 +322,7 @@ TEST_CASE("transpose a square-ish 2D tensor") {
 TEST_CASE("transpose a tall 2D tensor") {
   Tensor<int> a(Shape(std::vector<dimension_size_t>{4, 1}),
                 std::vector<int>{1, 2, 3, 4});
-  Tensor<int> b(Shape(std::vector<dimension_size_t>{1, 4}));
-  a.transpose(b);
+  Tensor<int> b = Tensor<int>::transpose(a);
   REQUIRE(b.shape() == Shape(std::vector<dimension_size_t>{1, 4}));
   REQUIRE(b.at(std::vector<dimension_size_t>{0, 0}) == 1);
   REQUIRE(b.at(std::vector<dimension_size_t>{0, 1}) == 2);
@@ -327,22 +333,13 @@ TEST_CASE("transpose a tall 2D tensor") {
 TEST_CASE("transpose a 1D tensor") {
   Tensor<int> a(Shape(std::vector<dimension_size_t>{2}),
                 std::vector<int>{1, 2});
-  Tensor<int> b(Shape(std::vector<dimension_size_t>{2}));
-  REQUIRE_THROWS_AS(a.transpose(b), std::invalid_argument);
+  REQUIRE_THROWS_AS(Tensor<int>::transpose(a), std::invalid_argument);
 }
 
 TEST_CASE("transpose a 3D tensor") {
   Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 1, 3}),
                 std::vector<int>{1, 2, 3, 4, 5, 6});
-  Tensor<int> b(Shape(std::vector<dimension_size_t>{3, 1, 2}));
-  REQUIRE_THROWS_AS(a.transpose(b), std::invalid_argument);
-}
-
-TEST_CASE("transpose a tensor into an incompatible output tensor") {
-  Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 2}),
-                std::vector<int>{1, 2, 3, 4});
-  Tensor<int> b(Shape(std::vector<dimension_size_t>{3, 2}));
-  REQUIRE_THROWS_AS(a.transpose(b), std::invalid_argument);
+  REQUIRE_THROWS_AS(Tensor<int>::transpose(a), std::invalid_argument);
 }
 
 TEST_CASE("applying the ReLU function to a tensor into an incompatible output "
