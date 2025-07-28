@@ -29,16 +29,20 @@ public:
   // No default constructor.
   ComputeGraph() = delete;
 
-  // Constructs a compute graph with the given root data node.
+  // Constructs a compute graph with the given root data node and handler for
+  // initializing the derivative of the root with respect to itself.
   //
   // The provided node must be a non-null root data node.
-  explicit ComputeGraph(std::shared_ptr<ComputeGraphData> root);
+  // The provided handler must not be null.
+  explicit ComputeGraph(std::shared_ptr<ComputeGraphData> root,
+                        std::function<void()> init_root_derivative);
 
   // Propagate the backward pass.
   //
-  // Invokes the handler for each data operand in topological order from root to
-  // leaves. Only data nodes that are required during the backward pass are
-  // considered. As data nodes are visited, their gradients are zeroed.
+  // The derivative of the root with respect to itself is initialized.
+  // Next, the handler for each data operand is invoked in topological order
+  // from root to leaves. Only data nodes that are required during the backward
+  // pass are considered. As data nodes are visited, their gradients are zeroed.
   // At the end of the backward pass, the only data nodes that will have
   // gradients are the leaf data nodes that require a backward pass.
   //
@@ -73,6 +77,9 @@ public:
 private:
   // Root of the compute graph.
   std::shared_ptr<ComputeGraphData> root_;
+
+  // Handler for initializing the derivative of the root with respect to itself.
+  std::function<void()> init_root_derivative_;
 
   // Contains the data nodes that are required during the backward pass.
   std::unordered_set<std::shared_ptr<ComputeGraphData>> requires_backward_;

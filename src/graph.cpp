@@ -11,11 +11,18 @@
 
 #include "graph.hpp"
 
-ComputeGraph::ComputeGraph(std::shared_ptr<ComputeGraphData> root)
-    : root_(std::move(root)) {
+ComputeGraph::ComputeGraph(std::shared_ptr<ComputeGraphData> root,
+                           std::function<void()> init_root_derivative)
+    : root_(std::move(root)),
+      init_root_derivative_(std::move(init_root_derivative)) {
   if (!root_) {
     throw std::invalid_argument(
         "The starting node of a compute graph must not be null.");
+  }
+  if (!init_root_derivative_) {
+    throw std::invalid_argument(
+        "The handler for initializing the derivative of the root with respect "
+        "to itself must not be null.");
   }
   if (!root_->is_root()) {
     throw std::invalid_argument(
@@ -68,6 +75,10 @@ auto ComputeGraph::backward() const -> void {
     throw std::logic_error("Cannot perform a backward pass on a compute graph "
                            "that does not require it.");
   }
+
+  // Initialize the derivative of the root with respect to itself.
+  init_root_derivative_();
+
   // When we visit a node, we backpropagate into its parents.
   // We only need to visit nodes that have ancestors.
   // Therefore, if the root is a leaf, we can return early.

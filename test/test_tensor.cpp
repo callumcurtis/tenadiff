@@ -709,7 +709,8 @@ TEST_CASE("backward pass after add") {
   b.set_requires_grad(true);
   a.add(b, c);
   c.sum(d);
-  REQUIRE_NOTHROW(d.backward());
+  auto compute_graph = d.compute_graph();
+  REQUIRE_NOTHROW(compute_graph.backward());
   auto &a_grad = a.grad();
   REQUIRE(a_grad.at({0, 0}) == 1);
   REQUIRE(a_grad.at({0, 1}) == 1);
@@ -758,7 +759,8 @@ TEST_CASE("backward pass after add with two usages of leaf tensor") {
   f.add(e, g);
   g.sum(h);
 
-  REQUIRE_NOTHROW(h.backward());
+  auto compute_graph = h.compute_graph();
+  REQUIRE_NOTHROW(compute_graph.backward());
 
   auto &a_grad = a.grad();
   REQUIRE(a_grad.at({0, 0}) == 2);
@@ -792,9 +794,9 @@ TEST_CASE("backward pass after add with two usages of leaf tensor") {
   REQUIRE_THROWS_AS(h.grad(), std::logic_error);
 }
 
-TEST_CASE("backward pass with non-unit tensor throws") {
+TEST_CASE("compute graph with non-unit tensor throws") {
   Tensor<int> a(Shape(std::vector<dimension_size_t>{2, 5}));
-  REQUIRE_THROWS_AS(a.backward(), std::logic_error);
+  REQUIRE_THROWS_AS(a.compute_graph(), std::invalid_argument);
 }
 
 TEST_CASE("checking the gradient before the backward pass throws") {

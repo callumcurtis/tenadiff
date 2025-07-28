@@ -130,7 +130,7 @@ TEST_CASE("ComputeGraphOperation basic functionality") {
 TEST_CASE("ComputeGraph basic functionality") {
   SECTION("Constructor with valid root") {
     auto root = ComputeGraphData::create();
-    auto graph = ComputeGraph(root);
+    auto graph = ComputeGraph(root, []() {});
 
     REQUIRE(graph.root() == root);
     REQUIRE(graph.leaves().size() == 1);
@@ -141,7 +141,7 @@ TEST_CASE("ComputeGraph basic functionality") {
     auto data = ComputeGraphData::create();
     auto operation = ComputeGraphOperation::create({{data, []() {}}}, {});
 
-    REQUIRE_THROWS_AS(ComputeGraph(data), std::logic_error);
+    REQUIRE_THROWS_AS(ComputeGraph(data, []() {}), std::logic_error);
   }
 
   SECTION("Simple linear graph") {
@@ -151,7 +151,7 @@ TEST_CASE("ComputeGraph basic functionality") {
     auto operation =
         ComputeGraphOperation::create({{input, []() {}}}, {output});
 
-    auto graph = ComputeGraph(output);
+    auto graph = ComputeGraph(output, []() {});
 
     REQUIRE(graph.root() == output);
     REQUIRE(graph.leaves().size() == 1);
@@ -168,7 +168,7 @@ TEST_CASE("ComputeGraph basic functionality") {
     auto operation =
         ComputeGraphOperation::create({{input, []() {}}}, {output});
 
-    auto graph = ComputeGraph(output);
+    auto graph = ComputeGraph(output, []() {});
 
     REQUIRE(graph.requires_backward(input));
     REQUIRE(graph.requires_backward(output));
@@ -181,7 +181,7 @@ TEST_CASE("ComputeGraph basic functionality") {
     auto operation =
         ComputeGraphOperation::create({{input, []() {}}}, {output});
 
-    auto graph = ComputeGraph(output);
+    auto graph = ComputeGraph(output, []() {});
 
     REQUIRE_THROWS_AS(graph.backward(), std::logic_error);
   }
@@ -200,9 +200,12 @@ TEST_CASE("ComputeGraph basic functionality") {
     auto operation = ComputeGraphOperation::create(
         {{input, [&backward_called]() { backward_called = true; }}}, {output});
 
-    auto graph = ComputeGraph(output);
+    bool init_root_grad_called = false;
+    auto graph = ComputeGraph(
+        output, [&init_root_grad_called]() { init_root_grad_called = true; });
 
     REQUIRE_NOTHROW(graph.backward());
+    REQUIRE(init_root_grad_called);
     REQUIRE(backward_called);
     REQUIRE(!zero_input_called);
     REQUIRE(zero_output_called);
@@ -236,7 +239,9 @@ TEST_CASE("ComputeGraph basic functionality") {
     auto operation2 =
         ComputeGraphOperation::create({{intermediate, []() {}}}, {output});
 
-    auto graph = ComputeGraph(output);
+    bool init_root_grad_called = false;
+    auto graph = ComputeGraph(
+        output, [&init_root_grad_called]() { init_root_grad_called = true; });
 
     REQUIRE(graph.leaves().size() == 2);
     REQUIRE(graph.requires_backward(input1));
@@ -245,6 +250,7 @@ TEST_CASE("ComputeGraph basic functionality") {
     REQUIRE(graph.requires_backward(output));
 
     REQUIRE_NOTHROW(graph.backward());
+    REQUIRE(init_root_grad_called);
     REQUIRE(op1_called);
     REQUIRE(op2_called);
     REQUIRE(!zero_input1_called);
@@ -264,7 +270,7 @@ TEST_CASE("ComputeGraph basic functionality") {
 
     auto operation2 = ComputeGraphOperation::create({{leaf, []() {}}}, {root2});
 
-    REQUIRE_THROWS_AS(ComputeGraph(root1), std::logic_error);
+    REQUIRE_THROWS_AS(ComputeGraph(root1, []() {}), std::logic_error);
   }
 
   SECTION("Memoization caching") {
@@ -274,7 +280,7 @@ TEST_CASE("ComputeGraph basic functionality") {
     auto operation =
         ComputeGraphOperation::create({{input, []() {}}}, {output});
 
-    auto graph = ComputeGraph(output);
+    auto graph = ComputeGraph(output, []() {});
 
     // Call multiple times to test memoization
     auto leaves1 = graph.leaves();
@@ -308,9 +314,13 @@ TEST_CASE("ComputeGraph basic functionality") {
          {input2, [&op2_called]() { op2_called = true; }}},
         {output});
 
-    auto graph = ComputeGraph(output);
+    bool init_root_grad_called = false;
+    auto graph = ComputeGraph(
+        output, [&init_root_grad_called]() { init_root_grad_called = true; });
 
     REQUIRE_NOTHROW(graph.backward());
+    REQUIRE(init_root_grad_called);
+
     REQUIRE(op1_called);
     REQUIRE(!op2_called); // Should not be called since input2 doesn't require
                           // backward
@@ -322,14 +332,19 @@ TEST_CASE("ComputeGraph basic functionality") {
 
 TEST_CASE("ComputeGraph null input handling") {
   SECTION("Constructor with null root throws") {
-    REQUIRE_THROWS_AS(ComputeGraph(nullptr), std::invalid_argument);
+    REQUIRE_THROWS_AS(ComputeGraph(nullptr, []() {}), std::invalid_argument);
   }
 
   SECTION("requires_backward with null data throws") {
     auto root = ComputeGraphData::create();
-    auto graph = ComputeGraph(root);
+    auto graph = ComputeGraph(root, []() {});
 
     REQUIRE_THROWS_AS(graph.requires_backward(nullptr), std::invalid_argument);
+  }
+
+  SECTION("Constructor with null init_root_derivative throws") {
+    auto root = ComputeGraphData::create();
+    REQUIRE_THROWS_AS(ComputeGraph(root, nullptr), std::invalid_argument);
   }
 
   SECTION("Backward pass with root as leaf returns early") {
@@ -337,7 +352,7 @@ TEST_CASE("ComputeGraph null input handling") {
     auto root = ComputeGraphData::create(
         [&zero_root_called]() { zero_root_called = true; });
     root->set_requires_backward(true);
-    auto graph = ComputeGraph(root);
+    auto graph = ComputeGraph(root, []() {});
 
     REQUIRE_NOTHROW(graph.backward());
     REQUIRE(!zero_root_called);
@@ -411,7 +426,7 @@ TEST_CASE("ComputeGraph edge cases") {
     auto operation4 = ComputeGraphOperation::create(
         {{intermediate1, []() {}}, {intermediate2, []() {}}}, {output2});
 
-    REQUIRE_THROWS_AS(ComputeGraph(output1), std::logic_error);
+    REQUIRE_THROWS_AS(ComputeGraph(output1, []() {}), std::logic_error);
   }
 
   SECTION("Graph with in-degree tracking in backward pass") {
@@ -442,9 +457,12 @@ TEST_CASE("ComputeGraph edge cases") {
     auto operation2 =
         ComputeGraphOperation::create({{intermediate, []() {}}}, {output});
 
-    auto graph = ComputeGraph(output);
+    bool init_root_grad_called = false;
+    auto graph = ComputeGraph(
+        output, [&init_root_grad_called]() { init_root_grad_called = true; });
 
     REQUIRE_NOTHROW(graph.backward());
+    REQUIRE(init_root_grad_called);
     REQUIRE(op1_called);
     REQUIRE(op2_called);
     REQUIRE(!zero_input1_called);
@@ -460,7 +478,7 @@ TEST_CASE("ComputeGraph edge cases") {
     auto operation =
         ComputeGraphOperation::create({{input, []() {}}}, {output});
 
-    auto graph = ComputeGraph(output);
+    auto graph = ComputeGraph(output, []() {});
 
     auto leaves1 = graph.leaves();
     REQUIRE(leaves1.size() == 1);
@@ -567,9 +585,13 @@ TEST_CASE("ComputeGraph only calls required handlers during backward pass on "
   d11->set_requires_backward(true);
   d12->set_requires_backward(true);
 
-  auto graph = ComputeGraph(d41);
+  bool init_root_grad_called = false;
+  auto graph = ComputeGraph(
+      d41, [&init_root_grad_called]() { init_root_grad_called = true; });
 
+  REQUIRE(!init_root_grad_called);
   REQUIRE_NOTHROW(graph.backward());
+  REQUIRE(init_root_grad_called);
 
   // Only the path from the root to the d12 (backwards enabled) node should be
   // called.
@@ -693,9 +715,13 @@ TEST_CASE("ComputeGraph reset") {
   d12->set_requires_backward(true);
   d14->set_requires_backward(true);
 
-  auto graph = ComputeGraph(d41);
+  bool init_root_grad_called = false;
+  auto graph = ComputeGraph(
+      d41, [&init_root_grad_called]() { init_root_grad_called = true; });
 
+  REQUIRE(!init_root_grad_called);
   graph.reset();
+  REQUIRE(!init_root_grad_called);
 
   // The data nodes should not be linked to any operations.
   // In other words, the data nodes should be a leaf and a root.

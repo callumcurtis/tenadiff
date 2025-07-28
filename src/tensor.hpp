@@ -354,16 +354,18 @@ public:
     }
   }
 
-  // Perform the backward pass, rooted at the tensor.
+  // Return the compute graph rooted at the tensor.
   //
-  // The tensor must be a 1-dimensional tensor of size 1.
-  auto backward() -> void {
+  // The tensor must be a 1-dimensional tensor of size 1 for compatibility with
+  // the backward pass.
+  [[nodiscard]] auto compute_graph() -> ComputeGraph {
     if (shape_ != Shape{1}) {
       throw std::invalid_argument(
           "The tensor must be a 1-dimensional tensor of size 1.");
     }
-    gradient_ = std::make_unique<Tensor<T>>(shape_, std::vector<T>{1});
-    ComputeGraph(node_).backward();
+    return ComputeGraph(node_, [this]() {
+      this->gradient_ = std::make_unique<Tensor<T>>(shape_, std::vector<T>{1});
+    });
   }
 
 private:
