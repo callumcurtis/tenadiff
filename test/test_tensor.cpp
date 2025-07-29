@@ -1,6 +1,8 @@
 #include <catch2/catch_all.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <limits>
+
 #include "shape.hpp"
 #include "tensor.hpp"
 
@@ -929,6 +931,53 @@ TEST_CASE("relu backward pass") {
   REQUIRE_THAT(a_grad.at({2, 2}), Catch::Matchers::WithinAbs(1.0, margin));
   REQUIRE_THAT(a_grad.at({2, 3}), Catch::Matchers::WithinAbs(1.0, margin));
   REQUIRE_THAT(a_grad.at({2, 4}), Catch::Matchers::WithinAbs(0.0, margin));
+}
+
+TEST_CASE("log backward pass") {
+  Tensor<double> a(Shape{3, 5}, std::vector<double>{-1, 3, 6, 2, 0, 5, -8, 3, 9,
+                                                    2, 11, -9, 7, 7, -5});
+  Tensor<double> b(Shape{3, 5});
+  Tensor<double> c(Shape{1});
+
+  a.set_requires_grad(true);
+  a.log(b);
+  b.sum(c);
+
+  auto compute_graph = c.compute_graph();
+
+  compute_graph.backward();
+
+  auto &a_grad = a.grad();
+
+  double margin = 1e-6;
+
+  REQUIRE_THAT(a_grad.at({0, 0}), Catch::Matchers::WithinAbs(-1.0, margin));
+  REQUIRE_THAT(a_grad.at({0, 1}),
+               Catch::Matchers::WithinAbs(0.3333333432674408, margin));
+  REQUIRE_THAT(a_grad.at({0, 2}),
+               Catch::Matchers::WithinAbs(0.1666666716337204, margin));
+  REQUIRE_THAT(a_grad.at({0, 3}), Catch::Matchers::WithinAbs(0.5, margin));
+  REQUIRE_THAT(a_grad.at({0, 4}),
+               Catch::Matchers::WithinAbs(
+                   std::numeric_limits<double>::infinity(), margin));
+  REQUIRE_THAT(a_grad.at({1, 0}),
+               Catch::Matchers::WithinAbs(0.20000000298023224, margin));
+  REQUIRE_THAT(a_grad.at({1, 1}), Catch::Matchers::WithinAbs(-0.125, margin));
+  REQUIRE_THAT(a_grad.at({1, 2}),
+               Catch::Matchers::WithinAbs(0.3333333432674408, margin));
+  REQUIRE_THAT(a_grad.at({1, 3}),
+               Catch::Matchers::WithinAbs(0.1111111119389534, margin));
+  REQUIRE_THAT(a_grad.at({1, 4}), Catch::Matchers::WithinAbs(0.5, margin));
+  REQUIRE_THAT(a_grad.at({2, 0}),
+               Catch::Matchers::WithinAbs(0.09090909361839294, margin));
+  REQUIRE_THAT(a_grad.at({2, 1}),
+               Catch::Matchers::WithinAbs(-0.1111111119389534, margin));
+  REQUIRE_THAT(a_grad.at({2, 2}),
+               Catch::Matchers::WithinAbs(0.1428571492433548, margin));
+  REQUIRE_THAT(a_grad.at({2, 3}),
+               Catch::Matchers::WithinAbs(0.1428571492433548, margin));
+  REQUIRE_THAT(a_grad.at({2, 4}),
+               Catch::Matchers::WithinAbs(-0.20000000298023224, margin));
 }
 
 TEST_CASE("matmul backward pass") {

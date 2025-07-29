@@ -221,19 +221,19 @@ public:
              [this, &other, &out]() {
                // d_this += d_out @ other.T
                Tensor<T> transposed_other(transpose(other));
-               out.gradient_->matmul_(
-                   transposed_other, this->ensured_gradient(), MatmulMode::ADD);
+               out.gradient_->template matmul_<OutputMode::ADD>(
+                   transposed_other, this->ensured_gradient());
              }},
             {other.node_,
              [this, &other, &out]() {
                // d_other += this.T @ d_out
                Tensor<T> transposed_this(transpose(*this));
-               transposed_this.matmul_(*out.gradient_, other.ensured_gradient(),
-                                       MatmulMode::ADD);
+               transposed_this.template matmul_<OutputMode::ADD>(
+                   *out.gradient_, other.ensured_gradient());
              }},
         },
         {out.node_});
-    return matmul_(other, out, MatmulMode::OVERWRITE);
+    return matmul_<OutputMode::OVERWRITE>(other, out);
   }
 
   // Add the tensor with another tensor and store the result in an output
@@ -302,7 +302,19 @@ public:
   // The output tensor must have the same shape as the current tensor.
   //
   // Returns the output tensor to enable method chaining.
-  auto log(Tensor &out) -> Tensor & { return log_(out); }
+  auto log(Tensor &out) -> Tensor & {
+    ComputeGraphOperation::create(
+        {
+            {this->node_,
+             [this, &out]() {
+               // d_this += d_out / this
+               out.gradient_->template div_<OutputMode::ADD>(
+                   *this, this->ensured_gradient());
+             }},
+        },
+        {out.node_});
+    return log_(out);
+  }
 
   // Element-wise multiply the tensor with another tensor and store the result
   // in an output tensor.
@@ -439,10 +451,15 @@ private:
   // requiring a gradient.
   std::unique_ptr<Tensor<T>> gradient_;
 
-  enum class MatmulMode : std::uint8_t { ADD, OVERWRITE };
+  // The output mode for supported operations.
+  //
+  // The output mode determines how values are stored in the output tensor.
+  // If the output mode is ADD, the result is added into the output tensor.
+  // If the output mode is OVERWRITE, the result overwrites the output tensor.
+  enum class OutputMode : std::uint8_t { ADD, OVERWRITE };
 
-  auto matmul_(const Tensor &other, Tensor &out, const MatmulMode mode) const
-      -> Tensor & {
+  template <OutputMode mode>
+  auto matmul_(const Tensor &other, Tensor &out) const -> Tensor & {
     // The output tensor must not be either of the input tensors.
     if (&other == &out || &out == this) {
       throw std::invalid_argument("The output tensor must not be either of the "
@@ -478,7 +495,7 @@ private:
     for (dimension_size_t i = 0; i < shape_[0]; ++i) {
       for (dimension_size_t j = 0; j < other.shape_[1]; ++j) {
         const dimension_size_t out_index = (i * other.shape_[1]) + j;
-        if (mode == MatmulMode::OVERWRITE) {
+        if constexpr (mode == OutputMode::OVERWRITE) {
           out.data_[out_index] = 0;
         }
         for (dimension_size_t k = 0; k < shape_[1]; ++k) {
@@ -601,6 +618,37 @@ private:
           "The output tensor must be a 1-dimensional tensor of size 1.");
     }
     out.data_[0] = std::reduce(data_.begin(), data_.end());
+    return out;
+  }
+
+  // Divide the tensor by another tensor and store the result in an output
+  // tensor.
+  //
+  // The operand and output tensors must have the same shape.
+  //
+  // Returns the output tensor to enable method chaining.
+  //
+  // In case of division by zero, the behavior of the templated type is used.
+  template <OutputMode mode>
+  auto div_(const Tensor &other, Tensor &out) const -> Tensor & {
+    if (shape_ != other.shape_) {
+      throw std::invalid_argument( // LCOV_EXCL_LINE: currently unreachable;
+                                   // remove after public div operation is
+                                   // implemented
+          "The operand tensors must have the same shape.");
+    }
+    if (out.shape_ != shape_) {
+      throw std::invalid_argument( // LCOV_EXCL_LINE: currently unreachable;
+                                   // remove after public div operation is
+                                   // implemented
+          "The output tensor must have the same shape as the operand tensors.");
+    }
+    for (dimension_size_t i = 0; i < shape_.numel(); ++i) {
+      if constexpr (mode == OutputMode::OVERWRITE) {
+        out.data_[i] = 0;
+      }
+      out.data_[i] += data_[i] / other.data_[i];
+    }
     return out;
   }
 
