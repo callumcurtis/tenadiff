@@ -2,6 +2,7 @@
 
 #include <cassert>
 #include <cmath>
+#include <cstdint>
 #include <initializer_list>
 #include <memory>
 #include <numeric>
@@ -214,7 +215,25 @@ public:
   //
   // Returns the output tensor to enable method chaining.
   auto matmul(Tensor &other, Tensor &out) -> Tensor & {
-    return matmul_(other, out);
+    ComputeGraphOperation::create(
+        {
+            {this->node_,
+             [this, &other, &out]() {
+               // d_this += d_out @ other.T
+               Tensor<T> transposed_other(transpose(other));
+               out.gradient_->matmul_(
+                   transposed_other, this->ensured_gradient(), MatmulMode::ADD);
+             }},
+            {other.node_,
+             [this, &other, &out]() {
+               // d_other += this.T @ d_out
+               Tensor<T> transposed_this(transpose(*this));
+               transposed_this.matmul_(*out.gradient_, other.ensured_gradient(),
+                                       MatmulMode::ADD);
+             }},
+        },
+        {out.node_});
+    return matmul_(other, out, MatmulMode::OVERWRITE);
   }
 
   // Add the tensor with another tensor and store the result in an output
@@ -225,9 +244,11 @@ public:
     ComputeGraphOperation::create(
         {
             {this->node_,
+             // d_this += d_out
              [this, &out]() { this->ensured_gradient().add_(*out.gradient_); }},
             {other.node_,
              [&other, &out]() {
+               // d_other += d_out
                other.ensured_gradient().add_(*out.gradient_);
              }},
         },
@@ -241,7 +262,23 @@ public:
   // The output tensor must have the same shape as the current tensor.
   //
   // Returns the output tensor to enable method chaining.
-  auto relu(Tensor &out) -> Tensor & { return relu_(out); }
+  auto relu(Tensor &out) -> Tensor & {
+    ComputeGraphOperation::create(
+        {
+            {this->node_,
+             [this, &out]() {
+               // d_this += d_out where this > 0
+               auto &gradient = this->ensured_gradient();
+               for (dimension_size_t i = 0; i < gradient.shape_.numel(); ++i) {
+                 if (data_[i] > 0) {
+                   gradient.data_[i] += out.gradient_->data_[i];
+                 }
+               }
+             }},
+        },
+        {out.node_});
+    return relu_(out);
+  }
 
   // Apply the softmax function over the given dimension of the tensor and
   // store the result in an output tensor.
@@ -293,6 +330,7 @@ public:
             {this->node_,
              [this, &out]() {
                // TODO: expand add_ to support zero-copy broadcasting.
+               // d_this += d_out (broadcasted)
                auto &gradient = this->ensured_gradient();
                for (dimension_size_t i = 0; i < gradient.shape_.numel(); ++i) {
                  gradient.data_[i] += out.gradient_->data_[0];
@@ -401,7 +439,10 @@ private:
   // requiring a gradient.
   std::unique_ptr<Tensor<T>> gradient_;
 
-  auto matmul_(const Tensor &other, Tensor &out) const -> Tensor & {
+  enum class MatmulMode : std::uint8_t { ADD, OVERWRITE };
+
+  auto matmul_(const Tensor &other, Tensor &out, const MatmulMode mode) const
+      -> Tensor & {
     // The output tensor must not be either of the input tensors.
     if (&other == &out || &out == this) {
       throw std::invalid_argument("The output tensor must not be either of the "
@@ -437,7 +478,9 @@ private:
     for (dimension_size_t i = 0; i < shape_[0]; ++i) {
       for (dimension_size_t j = 0; j < other.shape_[1]; ++j) {
         const dimension_size_t out_index = (i * other.shape_[1]) + j;
-        out.data_[out_index] = 0;
+        if (mode == MatmulMode::OVERWRITE) {
+          out.data_[out_index] = 0;
+        }
         for (dimension_size_t k = 0; k < shape_[1]; ++k) {
           out.data_[out_index] += data_[(i * shape_[1]) + k] *
                                   other.data_[(k * other.shape_[1]) + j];
