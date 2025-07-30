@@ -324,7 +324,25 @@ public:
   // The operand and output tensors must have the same shape.
   //
   // Returns the output tensor to enable method chaining.
-  auto mul(Tensor &other, Tensor &out) -> Tensor & { return mul_(other, out); }
+  auto mul(Tensor &other, Tensor &out) -> Tensor & {
+    ComputeGraphOperation::create(
+        {
+            {this->node_,
+             [this, &other, &out]() {
+               // d_this += d_out * other
+               out.gradient_->template mul_<AssignmentMode::ADD>(
+                   other, this->ensured_gradient());
+             }},
+            {other.node_,
+             [this, &other, &out]() {
+               // d_other += this * d_out
+               this->template mul_<AssignmentMode::ADD>(
+                   *out.gradient_, other.ensured_gradient());
+             }},
+        },
+        {out.node_});
+    return mul_<AssignmentMode::OVERWRITE>(other, out);
+  }
 
   // Negate the tensor and store the result in an output tensor.
   //
@@ -656,15 +674,15 @@ private:
     return unary_elementwise_<[](T &out_element, const T this_element) {
       assign_elementwise<AssignmentMode::OVERWRITE>(
           out_element,
-          std::log(this_element)); // LCOV_EXCL_LINE
+          std::log(this_element)); // LCOV_EXCL_LINE (false positive)
     }>(out);
   }
 
+  template <AssignmentMode Mode>
   auto mul_(const Tensor &other, Tensor &out) const -> Tensor & {
     return binary_elementwise_<[](T &out_element, const T this_element,
                                   const T other_element) {
-      assign_elementwise<AssignmentMode::OVERWRITE>(
-          out_element, this_element * other_element);
+      assign_elementwise<Mode>(out_element, this_element * other_element);
     }>(other, out);
   }
 
