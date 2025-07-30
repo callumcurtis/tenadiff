@@ -268,6 +268,8 @@ public:
             {this->node_,
              [this, &out]() {
                // d_this += d_out where this > 0
+               // TODO: implement tensor masking and use here for reuse and
+               // clarity
                auto &gradient = this->ensured_gradient();
                for (dimension_size_t i = 0; i < gradient.shape_.numel(); ++i) {
                  if (data_[i] > 0) {
@@ -632,15 +634,15 @@ private:
   template <OutputMode mode>
   auto div_(const Tensor &other, Tensor &out) const -> Tensor & {
     if (shape_ != other.shape_) {
-      throw std::invalid_argument( // LCOV_EXCL_LINE: currently unreachable;
-                                   // remove after public div operation is
-                                   // implemented
+      throw std::invalid_argument( // LCOV_EXCL_LINE: currently unreachable
+                                   // TODO: remove after public div operation
+                                   // is implemented
           "The operand tensors must have the same shape.");
     }
     if (out.shape_ != shape_) {
-      throw std::invalid_argument( // LCOV_EXCL_LINE: currently unreachable;
-                                   // remove after public div operation is
-                                   // implemented
+      throw std::invalid_argument( // LCOV_EXCL_LINE: currently unreachable
+                                   // TODO: remove after public div operation
+                                   // is implemented
           "The output tensor must have the same shape as the operand tensors.");
     }
     for (dimension_size_t i = 0; i < shape_.numel(); ++i) {
