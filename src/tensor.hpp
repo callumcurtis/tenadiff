@@ -331,7 +331,18 @@ public:
   // The output tensor must have the same shape as the current tensor.
   //
   // Returns the output tensor to enable method chaining.
-  auto neg(Tensor &out) -> Tensor & { return neg_(out); }
+  auto neg(Tensor &out) -> Tensor & {
+    ComputeGraphOperation::create(
+        {
+            {this->node_,
+             [this, &out]() {
+               // d_this += -d_out
+               this->ensured_gradient().sub_(*out.gradient_);
+             }},
+        },
+        {out.node_});
+    return neg_(out);
+  }
 
   // Sum the tensor and store the result in an output tensor.
   //
@@ -525,6 +536,39 @@ private:
   }
 
   auto add_(const Tensor &other) -> Tensor & { return add_(other, *this); }
+
+  // Subtract another tensor from the current tensor and store the result in an
+  // output tensor.
+  //
+  // The operand and output tensors must have the same shape.
+  //
+  // Returns the output tensor to enable method chaining.
+  auto sub_(const Tensor &other, Tensor &out) const -> Tensor & {
+    if (shape_ != other.shape_) {
+      throw std::invalid_argument( // LCOV_EXCL_LINE: currently unreachable
+                                   // TODO: remove after public sub operation
+                                   // is implemented
+          "The operand tensors must have the same shape.");
+    }
+    if (out.shape_ != shape_) {
+      throw std::invalid_argument( // LCOV_EXCL_LINE: currently unreachable
+                                   // TODO: remove after public sub operation
+                                   // is implemented
+          "The output tensor must have the same shape as the operand tensors.");
+    }
+    for (dimension_size_t i = 0; i < shape_.numel(); ++i) {
+      out.data_[i] = data_[i] - other.data_[i];
+    }
+    return out;
+  }
+
+  // Subtract another tensor from the current tensor and store the result in the
+  // current tensor.
+  //
+  // Both tensors must have the same shape.
+  //
+  // Returns the current tensor to enable method chaining.
+  auto sub_(const Tensor &other) -> Tensor & { return sub_(other, *this); }
 
   auto relu_(Tensor &out) const -> Tensor & {
     if (shape_ != out.shape_) {

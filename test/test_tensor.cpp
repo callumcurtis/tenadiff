@@ -980,6 +980,41 @@ TEST_CASE("log backward pass") {
                Catch::Matchers::WithinAbs(-0.20000000298023224, margin));
 }
 
+TEST_CASE("neg backward pass") {
+  Tensor<double> a(Shape{3, 5}, std::vector<double>{-1, 3, 6, 2, 0, 5, -8, 3, 9,
+                                                    2, 11, -9, 7, 7, -5});
+  Tensor<double> b(Shape{3, 5});
+  Tensor<double> c(Shape{1});
+
+  a.set_requires_grad(true);
+  a.neg(b);
+  b.sum(c);
+
+  auto compute_graph = c.compute_graph();
+
+  compute_graph.backward();
+
+  auto &a_grad = a.grad();
+
+  double margin = 1e-6;
+
+  REQUIRE_THAT(a_grad.at({0, 0}), Catch::Matchers::WithinAbs(-1.0, margin));
+  REQUIRE_THAT(a_grad.at({0, 1}), Catch::Matchers::WithinAbs(-1.0, margin));
+  REQUIRE_THAT(a_grad.at({0, 2}), Catch::Matchers::WithinAbs(-1.0, margin));
+  REQUIRE_THAT(a_grad.at({0, 3}), Catch::Matchers::WithinAbs(-1.0, margin));
+  REQUIRE_THAT(a_grad.at({0, 4}), Catch::Matchers::WithinAbs(-1.0, margin));
+  REQUIRE_THAT(a_grad.at({1, 0}), Catch::Matchers::WithinAbs(-1.0, margin));
+  REQUIRE_THAT(a_grad.at({1, 1}), Catch::Matchers::WithinAbs(-1.0, margin));
+  REQUIRE_THAT(a_grad.at({1, 2}), Catch::Matchers::WithinAbs(-1.0, margin));
+  REQUIRE_THAT(a_grad.at({1, 3}), Catch::Matchers::WithinAbs(-1.0, margin));
+  REQUIRE_THAT(a_grad.at({1, 4}), Catch::Matchers::WithinAbs(-1.0, margin));
+  REQUIRE_THAT(a_grad.at({2, 0}), Catch::Matchers::WithinAbs(-1.0, margin));
+  REQUIRE_THAT(a_grad.at({2, 1}), Catch::Matchers::WithinAbs(-1.0, margin));
+  REQUIRE_THAT(a_grad.at({2, 2}), Catch::Matchers::WithinAbs(-1.0, margin));
+  REQUIRE_THAT(a_grad.at({2, 3}), Catch::Matchers::WithinAbs(-1.0, margin));
+  REQUIRE_THAT(a_grad.at({2, 4}), Catch::Matchers::WithinAbs(-1.0, margin));
+}
+
 TEST_CASE("matmul backward pass") {
   Tensor<double> a(
       Shape{3, 32},
