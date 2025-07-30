@@ -221,19 +221,19 @@ public:
              [this, &other, &out]() {
                // d_this += d_out @ other.T
                Tensor<T> transposed_other(transpose(other));
-               out.gradient_->template matmul_<OutputMode::ADD>(
+               out.gradient_->template matmul_<AssignmentMode::ADD>(
                    transposed_other, this->ensured_gradient());
              }},
             {other.node_,
              [this, &other, &out]() {
                // d_other += this.T @ d_out
                Tensor<T> transposed_this(transpose(*this));
-               transposed_this.template matmul_<OutputMode::ADD>(
+               transposed_this.template matmul_<AssignmentMode::ADD>(
                    *out.gradient_, other.ensured_gradient());
              }},
         },
         {out.node_});
-    return matmul_<OutputMode::OVERWRITE>(other, out);
+    return matmul_<AssignmentMode::OVERWRITE>(other, out);
   }
 
   // Add the tensor with another tensor and store the result in an output
@@ -310,7 +310,7 @@ public:
             {this->node_,
              [this, &out]() {
                // d_this += d_out / this
-               out.gradient_->template div_<OutputMode::ADD>(
+               out.gradient_->template div_<AssignmentMode::ADD>(
                    *this, this->ensured_gradient());
              }},
         },
@@ -464,14 +464,67 @@ private:
   // requiring a gradient.
   std::unique_ptr<Tensor<T>> gradient_;
 
-  // The output mode for supported operations.
+  // The assignment mode for supported operations.
   //
-  // The output mode determines how values are stored in the output tensor.
-  // If the output mode is ADD, the result is added into the output tensor.
-  // If the output mode is OVERWRITE, the result overwrites the output tensor.
-  enum class OutputMode : std::uint8_t { ADD, OVERWRITE };
+  // The assignment mode determines how values are stored in the output tensor.
+  // If the assignment mode is ADD, the result is added into the output tensor.
+  // If the assignment mode is OVERWRITE, the result overwrites the output
+  // tensor.
+  enum class AssignmentMode : std::uint8_t { ADD, OVERWRITE };
 
-  template <OutputMode mode>
+  // Assign the result element to the output element according to the assignment
+  // mode.
+  template <AssignmentMode Mode>
+  static auto assign_elementwise(T &out_element, const T result_element)
+      -> void {
+    if constexpr (Mode == AssignmentMode::OVERWRITE) {
+      out_element = result_element;
+    } else {
+      out_element += result_element;
+    }
+  }
+
+  // Apply the templated unary operation to the current tensor and store the
+  // result in an output tensor.
+  //
+  // The unary operation accepts a reference to the output element as well
+  // as a value from the current tensor as the operand.
+  template <void (*Op)(T &out_element, const T this_element)>
+  auto unary_elementwise_(Tensor &out) const -> Tensor & {
+    if (shape_ != out.shape_) {
+      throw std::invalid_argument(
+          "The output tensor must have the same shape as the current tensor.");
+    }
+    for (dimension_size_t i = 0; i < shape_.numel(); ++i) {
+      Op(out.data_[i], data_[i]);
+    }
+    return out;
+  }
+
+  // Apply the templated binary operation to the current tensor and another
+  // tensor and store the result in an output tensor.
+  //
+  // The binary operation accepts a reference to the output element as well
+  // as a value from the current tensor as the first operand and a value from
+  // the other tensor as the second operand.
+  template <void (*Op)(T &out_element, const T this_element,
+                       const T other_element)>
+  auto binary_elementwise_(const Tensor &other, Tensor &out) const -> Tensor & {
+    if (shape_ != other.shape_) {
+      throw std::invalid_argument(
+          "The operand tensors must have the same shape.");
+    }
+    if (out.shape_ != shape_) {
+      throw std::invalid_argument(
+          "The output tensor must have the same shape as the operand tensors.");
+    }
+    for (dimension_size_t i = 0; i < shape_.numel(); ++i) {
+      Op(out.data_[i], data_[i], other.data_[i]);
+    }
+    return out;
+  }
+
+  template <AssignmentMode Mode>
   auto matmul_(const Tensor &other, Tensor &out) const -> Tensor & {
     // The output tensor must not be either of the input tensors.
     if (&other == &out || &out == this) {
@@ -508,7 +561,7 @@ private:
     for (dimension_size_t i = 0; i < shape_[0]; ++i) {
       for (dimension_size_t j = 0; j < other.shape_[1]; ++j) {
         const dimension_size_t out_index = (i * other.shape_[1]) + j;
-        if constexpr (mode == OutputMode::OVERWRITE) {
+        if constexpr (Mode == AssignmentMode::OVERWRITE) {
           out.data_[out_index] = 0;
         }
         for (dimension_size_t k = 0; k < shape_[1]; ++k) {
@@ -521,18 +574,11 @@ private:
   }
 
   auto add_(const Tensor &other, Tensor &out) const -> Tensor & {
-    if (shape_ != other.shape_) {
-      throw std::invalid_argument(
-          "The operand tensors must have the same shape.");
-    }
-    if (out.shape_ != shape_) {
-      throw std::invalid_argument(
-          "The output tensor must have the same shape as the operand tensors.");
-    }
-    for (dimension_size_t i = 0; i < shape_.numel(); ++i) {
-      out.data_[i] = data_[i] + other.data_[i];
-    }
-    return out;
+    return binary_elementwise_<[](T &out_element, const T this_element,
+                                  const T other_element) {
+      assign_elementwise<AssignmentMode::OVERWRITE>(
+          out_element, this_element + other_element);
+    }>(other, out);
   }
 
   auto add_(const Tensor &other) -> Tensor & { return add_(other, *this); }
@@ -544,22 +590,11 @@ private:
   //
   // Returns the output tensor to enable method chaining.
   auto sub_(const Tensor &other, Tensor &out) const -> Tensor & {
-    if (shape_ != other.shape_) {
-      throw std::invalid_argument( // LCOV_EXCL_LINE: currently unreachable
-                                   // TODO: remove after public sub operation
-                                   // is implemented
-          "The operand tensors must have the same shape.");
-    }
-    if (out.shape_ != shape_) {
-      throw std::invalid_argument( // LCOV_EXCL_LINE: currently unreachable
-                                   // TODO: remove after public sub operation
-                                   // is implemented
-          "The output tensor must have the same shape as the operand tensors.");
-    }
-    for (dimension_size_t i = 0; i < shape_.numel(); ++i) {
-      out.data_[i] = data_[i] - other.data_[i];
-    }
-    return out;
+    return binary_elementwise_<[](T &out_element, const T this_element,
+                                  const T other_element) {
+      assign_elementwise<AssignmentMode::OVERWRITE>(
+          out_element, this_element - other_element);
+    }>(other, out);
   }
 
   // Subtract another tensor from the current tensor and store the result in the
@@ -571,14 +606,10 @@ private:
   auto sub_(const Tensor &other) -> Tensor & { return sub_(other, *this); }
 
   auto relu_(Tensor &out) const -> Tensor & {
-    if (shape_ != out.shape_) {
-      throw std::invalid_argument(
-          "The output tensor must have the same shape as the current tensor.");
-    }
-    for (dimension_size_t i = 0; i < shape_.numel(); ++i) {
-      out.data_[i] = std::max(T(0), data_[i]);
-    }
-    return out;
+    return unary_elementwise_<[](T &out_element, const T this_element) {
+      assign_elementwise<AssignmentMode::OVERWRITE>(
+          out_element, std::max(T(0), this_element));
+    }>(out);
   }
 
   auto softmax_(const dimension_count_t dim, Tensor &out) const -> Tensor & {
@@ -622,40 +653,25 @@ private:
   }
 
   auto log_(Tensor &out) const -> Tensor & {
-    if (shape_ != out.shape_) {
-      throw std::invalid_argument(
-          "The output tensor must have the same shape as the current tensor.");
-    }
-    for (dimension_size_t i = 0; i < shape_.numel(); ++i) {
-      out.data_[i] = std::log(data_[i]);
-    }
-    return out;
+    return unary_elementwise_<[](T &out_element, const T this_element) {
+      assign_elementwise<AssignmentMode::OVERWRITE>(
+          out_element,
+          std::log(this_element)); // LCOV_EXCL_LINE
+    }>(out);
   }
 
   auto mul_(const Tensor &other, Tensor &out) const -> Tensor & {
-    if (shape_ != other.shape_) {
-      throw std::invalid_argument(
-          "The operand tensors must have the same shape.");
-    }
-    if (out.shape_ != shape_) {
-      throw std::invalid_argument(
-          "The output tensor must have the same shape as the operand tensors.");
-    }
-    for (dimension_size_t i = 0; i < shape_.numel(); ++i) {
-      out.data_[i] = data_[i] * other.data_[i];
-    }
-    return out;
+    return binary_elementwise_<[](T &out_element, const T this_element,
+                                  const T other_element) {
+      assign_elementwise<AssignmentMode::OVERWRITE>(
+          out_element, this_element * other_element);
+    }>(other, out);
   }
 
   auto neg_(Tensor &out) const -> Tensor & {
-    if (shape_ != out.shape_) {
-      throw std::invalid_argument(
-          "The output tensor must have the same shape as the current tensor.");
-    }
-    for (dimension_size_t i = 0; i < shape_.numel(); ++i) {
-      out.data_[i] = -data_[i];
-    }
-    return out;
+    return unary_elementwise_<[](T &out_element, const T this_element) {
+      assign_elementwise<AssignmentMode::OVERWRITE>(out_element, -this_element);
+    }>(out);
   }
 
   auto sum_(Tensor &out) const -> Tensor & {
@@ -675,27 +691,12 @@ private:
   // Returns the output tensor to enable method chaining.
   //
   // In case of division by zero, the behavior of the templated type is used.
-  template <OutputMode mode>
+  template <AssignmentMode Mode>
   auto div_(const Tensor &other, Tensor &out) const -> Tensor & {
-    if (shape_ != other.shape_) {
-      throw std::invalid_argument( // LCOV_EXCL_LINE: currently unreachable
-                                   // TODO: remove after public div operation
-                                   // is implemented
-          "The operand tensors must have the same shape.");
-    }
-    if (out.shape_ != shape_) {
-      throw std::invalid_argument( // LCOV_EXCL_LINE: currently unreachable
-                                   // TODO: remove after public div operation
-                                   // is implemented
-          "The output tensor must have the same shape as the operand tensors.");
-    }
-    for (dimension_size_t i = 0; i < shape_.numel(); ++i) {
-      if constexpr (mode == OutputMode::OVERWRITE) {
-        out.data_[i] = 0;
-      }
-      out.data_[i] += data_[i] / other.data_[i];
-    }
-    return out;
+    return binary_elementwise_<[](T &out_element, const T this_element,
+                                  const T other_element) {
+      assign_elementwise<Mode>(out_element, this_element / other_element);
+    }>(other, out);
   }
 
   // Fill the tensor with zeros in-place.
