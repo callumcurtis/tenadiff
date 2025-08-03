@@ -303,6 +303,46 @@ public:
     return softmax_(dim, out);
   }
 
+  // Take the element-wise power of the tensor and store the result in an output
+  // tensor.
+  //
+  // The power must be a scalar. The power is considered constant and is not
+  // considered during the backward pass. It is a logical error to call this
+  // method with a power of 0 or 1, as there are clearer and more efficient
+  // ways to compute such a result.
+  //
+  // The output tensor must have the same shape as the current tensor.
+  //
+  // Returns the output tensor to enable method chaining.
+  //
+  // In case of division by zero due to the power being negative and the
+  // the tensor element being zero, the behavior of the templated type is used.
+  auto pow(const T power, Tensor &out) -> Tensor & {
+    // TODO: support tensors as powers
+    // TODO: support propagating the backward pass through the power
+    ComputeGraphOperation::create(
+        {
+            {this->node_,
+             [this, &out, power]() {
+               // d_this += d_out * power * this^(power - 1)
+               Tensor<T> this_gradient_delta(this->shape_);
+               if (power == 2) {
+                 // If the original power is 2, the power would become 1 after
+                 // the derivative. Avoid the no-op by skipping the pow_
+                 // operation.
+                 this->mul_(power, this_gradient_delta).mul_(*out.gradient_);
+               } else {
+                 this->pow_(power - 1, this_gradient_delta)
+                     .mul_(power)
+                     .mul_(*out.gradient_);
+               }
+               this->ensured_gradient().add_(this_gradient_delta);
+             }},
+        },
+        {out.node_});
+    return pow_(power, out);
+  }
+
   // Apply the log function element-wise to the tensor and store the result in
   // an output tensor.
   //
@@ -491,32 +531,40 @@ private:
   // requiring a gradient.
   std::unique_ptr<Tensor<T>> gradient_;
 
-  // Apply the templated unary operation to the current tensor and store the
+  // Apply the provided unary operation to the current tensor and store the
   // result in an output tensor.
   //
-  // The unary operation accepts a reference to the output element as well
-  // as a value from the current tensor as the operand.
-  template <void (*Op)(T &out_element, const T this_element)>
-  auto unary_elementwise_(Tensor &out) const -> Tensor & {
+  // The unary operation is called with:
+  // - the output element from the output tensor
+  // - the operand element from the current tensor
+  //
+  // The unary operation should accept a reference to the output element and
+  // assign to it the result of the operation.
+  template <typename UnaryOp>
+  auto unary_elementwise_(UnaryOp unary_op, Tensor &out) const -> Tensor & {
     if (shape_ != out.shape_) {
       throw std::invalid_argument(
           "The output tensor must have the same shape as the current tensor.");
     }
     for (dimension_size_t i = 0; i < shape_.numel(); ++i) {
-      Op(out.data_[i], data_[i]);
+      unary_op(out.data_[i], data_[i]);
     }
     return out;
   }
 
-  // Apply the templated binary operation to the current tensor and another
+  // Apply the provided binary operation to the current tensor and another
   // tensor and store the result in an output tensor.
   //
-  // The binary operation accepts a reference to the output element as well
-  // as a value from the current tensor as the first operand and a value from
-  // the other tensor as the second operand.
-  template <void (*Op)(T &out_element, const T this_element,
-                       const T other_element)>
-  auto binary_elementwise_(const Tensor &other, Tensor &out) const -> Tensor & {
+  // The binary operation is called with:
+  // - the output element from the output tensor
+  // - an operand element from the current tensor
+  // - an operand element from the other tensor
+  //
+  // The binary operation should accept a reference to the output element and
+  // assign to it the result of the operation.
+  template <typename BinaryOp>
+  auto binary_elementwise_(BinaryOp binary_op, const Tensor &other,
+                           Tensor &out) const -> Tensor & {
     if (shape_ != other.shape_) {
       throw std::invalid_argument(
           "The operand tensors must have the same shape.");
@@ -526,7 +574,7 @@ private:
           "The output tensor must have the same shape as the operand tensors.");
     }
     for (dimension_size_t i = 0; i < shape_.numel(); ++i) {
-      Op(out.data_[i], data_[i], other.data_[i]);
+      binary_op(out.data_[i], data_[i], other.data_[i]);
     }
     return out;
   }
@@ -578,10 +626,11 @@ private:
   }
 
   auto add_(const Tensor &other, Tensor &out) const -> Tensor & {
-    return binary_elementwise_<[](T &out_element, const T this_element,
-                                  const T other_element) {
-      out_element = this_element + other_element;
-    }>(other, out);
+    return binary_elementwise_(
+        [](T &out_element, const T this_element, const T other_element) {
+          out_element = this_element + other_element;
+        },
+        other, out);
   }
 
   auto add_(const Tensor &other) -> Tensor & { return add_(other, *this); }
@@ -593,10 +642,11 @@ private:
   //
   // Returns the output tensor to enable method chaining.
   auto sub_(const Tensor &other, Tensor &out) const -> Tensor & {
-    return binary_elementwise_<[](T &out_element, const T this_element,
-                                  const T other_element) {
-      out_element = this_element - other_element;
-    }>(other, out);
+    return binary_elementwise_(
+        [](T &out_element, const T this_element, const T other_element) {
+          out_element = this_element - other_element;
+        },
+        other, out);
   }
 
   // Subtract another tensor from the current tensor and store the result in the
@@ -608,9 +658,11 @@ private:
   auto sub_(const Tensor &other) -> Tensor & { return sub_(other, *this); }
 
   auto relu_(Tensor &out) const -> Tensor & {
-    return unary_elementwise_<[](T &out_element, const T this_element) {
-      out_element = std::max(T(0), this_element);
-    }>(out);
+    return unary_elementwise_(
+        [](T &out_element, const T this_element) {
+          out_element = std::max(T(0), this_element);
+        },
+        out);
   }
 
   auto softmax_(const dimension_count_t dim, Tensor &out) const -> Tensor & {
@@ -654,22 +706,39 @@ private:
   }
 
   auto log_(Tensor &out) const -> Tensor & {
-    return unary_elementwise_<[](T &out_element, const T this_element) {
-      out_element = std::log(this_element);
-    }>(out);
+    return unary_elementwise_(
+        [](T &out_element, const T this_element) {
+          out_element = std::log(this_element);
+        },
+        out);
   }
 
   auto mul_(const Tensor &other, Tensor &out) const -> Tensor & {
-    return binary_elementwise_<[](T &out_element, const T this_element,
-                                  const T other_element) {
-      out_element = this_element * other_element;
-    }>(other, out);
+    return binary_elementwise_(
+        [](T &out_element, const T this_element, const T other_element) {
+          out_element = this_element * other_element;
+        },
+        other, out);
   }
 
+  auto mul_(const Tensor &other) -> Tensor & { return mul_(other, *this); }
+
+  auto mul_(const T scalar, Tensor &out) -> Tensor & {
+    return unary_elementwise_(
+        [scalar](T &out_element, const T this_element) {
+          out_element = this_element * scalar;
+        },
+        out);
+  }
+
+  auto mul_(const T scalar) -> Tensor & { return mul_(scalar, *this); }
+
   auto neg_(Tensor &out) const -> Tensor & {
-    return unary_elementwise_<[](T &out_element, const T this_element) {
-      out_element = -this_element;
-    }>(out);
+    return unary_elementwise_(
+        [](T &out_element, const T this_element) {
+          out_element = -this_element;
+        },
+        out);
   }
 
   auto sum_(Tensor &out) const -> Tensor & {
@@ -681,6 +750,19 @@ private:
     return out;
   }
 
+  auto pow_(const T power, Tensor &out) const -> Tensor & {
+    if (power == 0 || power == 1) {
+      throw std::logic_error("The power must not be 0 or 1.");
+    }
+    return unary_elementwise_(
+        [power](T &out_element, const T this_element) {
+          out_element = std::pow(this_element, power);
+        },
+        out);
+  }
+
+  auto pow_(const T power) -> Tensor & { return pow_(power, *this); }
+
   // Divide the tensor by another tensor and store the result in an output
   // tensor.
   //
@@ -690,10 +772,11 @@ private:
   //
   // In case of division by zero, the behavior of the templated type is used.
   auto div_(const Tensor &other, Tensor &out) const -> Tensor & {
-    return binary_elementwise_<[](T &out_element, const T this_element,
-                                  const T other_element) {
-      out_element = this_element / other_element;
-    }>(other, out);
+    return binary_elementwise_(
+        [](T &out_element, const T this_element, const T other_element) {
+          out_element = this_element / other_element;
+        },
+        other, out);
   }
 
   // Fill the tensor with zeros in-place.
