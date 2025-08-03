@@ -300,6 +300,78 @@ public:
   //
   // Returns the output tensor to enable method chaining.
   auto softmax(const dimension_count_t dim, Tensor &out) -> Tensor & {
+    ComputeGraphOperation::create(
+        {
+            {this->node_,
+             [this, &out, dim]() {
+               // The backward pass for the softmax function is a bit tricky.
+               //
+               // Assume that the first dimension of a 2-dimensional tensor
+               // is specified in the original softmax call (dim=0).
+               // Then the gradient update is defined as:
+               //   d_this[:,i] += d_out[:,i] @ jacobian for i in 0..shape_[1]
+               // Where the jacobian for softmax is defined as:
+               //   jacobian[k,l] = {
+               //     out[i,k] * (1 - out[i,l]) if k == l
+               //     -out[i,k] * out[i,l] otherwise
+               //   }
+               // We can accumulate directly to avoid materializing the
+               // jacobian:
+               //   d_this[i,l] += d_out[i,k] * jacobian[k,l]
+               //
+               // The same approach applies when the second dimension is
+               // specified (dim=1).
+               //
+               // See Eli Bendersky's blog post for a great explanation:
+               // https://eli.thegreenplace.net/2016/the-softmax-function-and-its-derivative/
+
+               // TODO: allow tensors with greater than 2 dimensions.
+               // This limitation is required here and by the softmax_ method.
+
+               const dimension_size_t fixed_dim = 1 - dim;
+               const dimension_size_t varying_dim = dim;
+               auto to_flat_idx = [this, fixed_dim, varying_dim](
+                                      dimension_size_t flat_fixed_idx,
+                                      dimension_size_t flat_varying_idx) {
+                 return (flat_fixed_idx * strides_[fixed_dim]) +
+                        (flat_varying_idx * strides_[varying_dim]);
+               };
+
+               auto &this_gradient = this->ensured_gradient();
+
+               for (dimension_size_t flat_fixed_idx = 0;
+                    flat_fixed_idx < shape_[fixed_dim]; ++flat_fixed_idx) {
+                 for (dimension_size_t outer_flat_varying_idx = 0;
+                      outer_flat_varying_idx < shape_[varying_dim];
+                      ++outer_flat_varying_idx) {
+                   for (dimension_size_t inner_flat_varying_idx = 0;
+                        inner_flat_varying_idx < shape_[varying_dim];
+                        ++inner_flat_varying_idx) {
+                     if (outer_flat_varying_idx == inner_flat_varying_idx) {
+                       this_gradient.data_[to_flat_idx(
+                           flat_fixed_idx, inner_flat_varying_idx)] +=
+                           out.gradient_->data_[to_flat_idx(
+                               flat_fixed_idx, outer_flat_varying_idx)] *
+                           out.data_[to_flat_idx(flat_fixed_idx,
+                                                 outer_flat_varying_idx)] *
+                           (1 - out.data_[to_flat_idx(flat_fixed_idx,
+                                                      inner_flat_varying_idx)]);
+                     } else {
+                       this_gradient.data_[to_flat_idx(
+                           flat_fixed_idx, inner_flat_varying_idx)] +=
+                           out.gradient_->data_[to_flat_idx(
+                               flat_fixed_idx, outer_flat_varying_idx)] *
+                           -out.data_[to_flat_idx(flat_fixed_idx,
+                                                  outer_flat_varying_idx)] *
+                           out.data_[to_flat_idx(flat_fixed_idx,
+                                                 inner_flat_varying_idx)];
+                     }
+                   }
+                 }
+               }
+             }},
+        },
+        {out.node_});
     return softmax_(dim, out);
   }
 
@@ -681,25 +753,33 @@ private:
 
     const dimension_size_t fixed_dim = 1 - dim;
     const dimension_size_t varying_dim = dim;
+    auto to_flat_idx = [this, fixed_dim,
+                        varying_dim](dimension_size_t flat_fixed_idx,
+                                     dimension_size_t flat_varying_idx) {
+      return (flat_fixed_idx * strides_[fixed_dim]) +
+             (flat_varying_idx * strides_[varying_dim]);
+    };
 
     for (dimension_size_t flat_fixed_idx = 0;
          flat_fixed_idx < shape_[fixed_dim]; ++flat_fixed_idx) {
+      T max = data_[to_flat_idx(flat_fixed_idx, 0)];
+      for (dimension_size_t flat_varying_idx = 0;
+           flat_varying_idx < shape_[varying_dim]; ++flat_varying_idx) {
+        max =
+            std::max(max, data_[to_flat_idx(flat_fixed_idx, flat_varying_idx)]);
+      }
       T exp_sum = T(0);
       for (dimension_size_t flat_varying_idx = 0;
            flat_varying_idx < shape_[varying_dim]; ++flat_varying_idx) {
         const dimension_size_t flat_idx =
-            (flat_fixed_idx * strides_[fixed_dim]) +
-            (flat_varying_idx * strides_[varying_dim]);
-        const T exp = std::exp(data_[flat_idx]);
+            to_flat_idx(flat_fixed_idx, flat_varying_idx);
+        const T exp = std::exp(data_[flat_idx] - max);
         exp_sum += exp;
         out.data_[flat_idx] = exp;
       }
       for (dimension_size_t flat_varying_idx = 0;
            flat_varying_idx < shape_[varying_dim]; ++flat_varying_idx) {
-        const dimension_size_t flat_idx =
-            (flat_fixed_idx * strides_[fixed_dim]) +
-            (flat_varying_idx * strides_[varying_dim]);
-        out.data_[flat_idx] /= exp_sum;
+        out.data_[to_flat_idx(flat_fixed_idx, flat_varying_idx)] /= exp_sum;
       }
     }
     return out;

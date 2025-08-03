@@ -1064,6 +1064,152 @@ TEST_CASE("neg backward pass") {
   REQUIRE_THAT(a_grad.at({2, 4}), Catch::Matchers::WithinAbs(-1.0, margin));
 }
 
+TEST_CASE("softmax backward pass with dim 1") {
+  Tensor<double> a(Shape{4, 6},
+                   std::vector<double>{1,  2,  3,  4,  -6,  8,  7,  2,
+                                       9,  13, -5, 1,  0,   9,  15, -4,
+                                       17, 5,  -6, 12, -16, 20, 16, -2});
+  Tensor<double> b(Shape{4, 6});
+
+  Tensor<double> c(Shape{4, 6});
+  Tensor<double> d(Shape{1});
+
+  a.set_requires_grad(true);
+  a.softmax(1, b);
+  b.pow(2, c);
+  c.sum(d);
+
+  auto compute_graph = d.compute_graph();
+
+  compute_graph.backward();
+
+  auto &a_grad = a.grad();
+
+  double margin = 1e-6;
+
+  REQUIRE_THAT(a_grad.at({0, 0}),
+               Catch::Matchers::WithinAbs(-0.0016756621189415455, margin));
+  REQUIRE_THAT(a_grad.at({0, 1}),
+               Catch::Matchers::WithinAbs(-0.004547577816992998, margin));
+  REQUIRE_THAT(a_grad.at({0, 2}),
+               Catch::Matchers::WithinAbs(-0.012307333759963512, margin));
+  REQUIRE_THAT(a_grad.at({0, 3}),
+               Catch::Matchers::WithinAbs(-0.03305383026599884, margin));
+  REQUIRE_THAT(a_grad.at({0, 4}),
+               Catch::Matchers::WithinAbs(-1.5294384638764313e-06, margin));
+  REQUIRE_THAT(a_grad.at({0, 5}),
+               Catch::Matchers::WithinAbs(0.05158589780330658, margin));
+  REQUIRE_THAT(a_grad.at({1, 0}),
+               Catch::Matchers::WithinAbs(-0.004650155548006296, margin));
+  REQUIRE_THAT(a_grad.at({1, 1}),
+               Catch::Matchers::WithinAbs(-3.141141860396601e-05, margin));
+  REQUIRE_THAT(a_grad.at({1, 2}),
+               Catch::Matchers::WithinAbs(-0.0338035523891449, margin));
+  REQUIRE_THAT(a_grad.at({1, 3}),
+               Catch::Matchers::WithinAbs(0.038496777415275574, margin));
+  REQUIRE_THAT(a_grad.at({1, 4}),
+               Catch::Matchers::WithinAbs(-2.8643993843502358e-08, margin));
+  REQUIRE_THAT(a_grad.at({1, 5}),
+               Catch::Matchers::WithinAbs(-1.1555740456969943e-05, margin));
+  REQUIRE_THAT(a_grad.at({2, 0}),
+               Catch::Matchers::WithinAbs(-5.75627794319189e-08, margin));
+  REQUIRE_THAT(a_grad.at({2, 1}),
+               Catch::Matchers::WithinAbs(-0.00046626158291473985, margin));
+  REQUIRE_THAT(a_grad.at({2, 2}),
+               Catch::Matchers::WithinAbs(-0.15977218747138977, margin));
+  REQUIRE_THAT(a_grad.at({2, 3}),
+               Catch::Matchers::WithinAbs(-1.0542992034956455e-09, margin));
+  REQUIRE_THAT(a_grad.at({2, 4}),
+               Catch::Matchers::WithinAbs(0.16024711728096008, margin));
+  REQUIRE_THAT(a_grad.at({2, 5}),
+               Catch::Matchers::WithinAbs(-8.543016519979574e-06, margin));
+  REQUIRE_THAT(a_grad.at({3, 0}),
+               Catch::Matchers::WithinAbs(-9.670361733604693e-12, margin));
+  REQUIRE_THAT(a_grad.at({3, 1}),
+               Catch::Matchers::WithinAbs(-0.0006347387679852545, margin));
+  REQUIRE_THAT(a_grad.at({3, 2}),
+               Catch::Matchers::WithinAbs(-4.3903372017415493e-16, margin));
+  REQUIRE_THAT(a_grad.at({3, 3}),
+               Catch::Matchers::WithinAbs(0.034655675292015076, margin));
+  REQUIRE_THAT(a_grad.at({3, 4}),
+               Catch::Matchers::WithinAbs(-0.03402082622051239, margin));
+  REQUIRE_THAT(a_grad.at({3, 5}),
+               Catch::Matchers::WithinAbs(-5.279838788396773e-10, margin));
+}
+
+TEST_CASE("softmax backward pass with dim 0") {
+  Tensor<double> a(Shape{4, 6},
+                   std::vector<double>{1,  2,  3,  4,  -6,  8,  7,  2,
+                                       9,  13, -5, 1,  0,   9,  15, -4,
+                                       17, 5,  -6, 12, -16, 20, 16, -2});
+  Tensor<double> b(Shape{4, 6});
+
+  Tensor<double> c(Shape{4, 6});
+  Tensor<double> d(Shape{1});
+
+  a.set_requires_grad(true);
+  a.softmax(0, b);
+  b.pow(2, c);
+  c.sum(d);
+
+  auto compute_graph = d.compute_graph();
+
+  compute_graph.backward();
+
+  auto &a_grad = a.grad();
+
+  double margin = 1e-6;
+
+  REQUIRE_THAT(a_grad.at({0, 0}),
+               Catch::Matchers::WithinAbs(-0.00489521399140358, margin));
+  REQUIRE_THAT(a_grad.at({0, 1}),
+               Catch::Matchers::WithinAbs(-7.865445513743907e-05, margin));
+  REQUIRE_THAT(a_grad.at({0, 2}),
+               Catch::Matchers::WithinAbs(-1.2197270734759513e-05, margin));
+  REQUIRE_THAT(a_grad.at({0, 3}),
+               Catch::Matchers::WithinAbs(-2.2445587433139735e-07, margin));
+  REQUIRE_THAT(a_grad.at({0, 4}),
+               Catch::Matchers::WithinAbs(-9.104112602686953e-11, margin));
+  REQUIRE_THAT(a_grad.at({0, 5}),
+               Catch::Matchers::WithinAbs(0.0832085907459259, margin));
+  REQUIRE_THAT(a_grad.at({1, 0}),
+               Catch::Matchers::WithinAbs(0.006703283172100782, margin));
+  REQUIRE_THAT(a_grad.at({1, 1}),
+               Catch::Matchers::WithinAbs(-7.865445513743907e-05, margin));
+  REQUIRE_THAT(a_grad.at({1, 2}),
+               Catch::Matchers::WithinAbs(-0.004908533301204443, margin));
+  REQUIRE_THAT(a_grad.at({1, 3}),
+               Catch::Matchers::WithinAbs(-0.0018171248957514763, margin));
+  REQUIRE_THAT(a_grad.at({1, 4}),
+               Catch::Matchers::WithinAbs(-2.47475456793822e-10, margin));
+  REQUIRE_THAT(a_grad.at({1, 5}),
+               Catch::Matchers::WithinAbs(-0.0015744823031127453, margin));
+  REQUIRE_THAT(a_grad.at({2, 0}),
+               Catch::Matchers::WithinAbs(-0.0018036868423223495, margin));
+  REQUIRE_THAT(a_grad.at({2, 1}),
+               Catch::Matchers::WithinAbs(-0.08176153153181076, margin));
+  REQUIRE_THAT(a_grad.at({2, 2}),
+               Catch::Matchers::WithinAbs(0.004920771811157465, margin));
+  REQUIRE_THAT(a_grad.at({2, 3}),
+               Catch::Matchers::WithinAbs(-7.529656065319301e-11, margin));
+  REQUIRE_THAT(a_grad.at({2, 4}),
+               Catch::Matchers::WithinAbs(0.1817154586315155, margin));
+  REQUIRE_THAT(a_grad.at({2, 5}),
+               Catch::Matchers::WithinAbs(-0.08155582845211029, margin));
+  REQUIRE_THAT(a_grad.at({3, 0}),
+               Catch::Matchers::WithinAbs(-4.474976776691619e-06, margin));
+  REQUIRE_THAT(a_grad.at({3, 1}),
+               Catch::Matchers::WithinAbs(0.08191891014575958, margin));
+  REQUIRE_THAT(a_grad.at({3, 2}),
+               Catch::Matchers::WithinAbs(-6.833924837698971e-14, margin));
+  REQUIRE_THAT(a_grad.at({3, 3}),
+               Catch::Matchers::WithinAbs(0.001817238167859614, margin));
+  REQUIRE_THAT(a_grad.at({3, 4}),
+               Catch::Matchers::WithinAbs(-0.18171551823616028, margin));
+  REQUIRE_THAT(a_grad.at({3, 5}),
+               Catch::Matchers::WithinAbs(-7.846011430956423e-05, margin));
+}
+
 TEST_CASE("mul backward pass") {
   Tensor<double> a(Shape{3, 5}, std::vector<double>{-1, 3, 6, 2, 0, 5, -8, 3, 9,
                                                     2, 11, -9, 7, 7, -5});
