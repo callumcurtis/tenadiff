@@ -551,6 +551,20 @@ public:
     });
   }
 
+  // Update the tensor in-place using the gradient.
+  //
+  // The update operation is called with:
+  // - the data of the tensor
+  // - the gradient of the tensor
+  //
+  // The update operation should accept a reference to the data and assign to
+  // it the result of the update.
+  //
+  // The tensor must have a gradient from a backward pass.
+  template <typename UpdateOp> auto update(UpdateOp update_op) -> void {
+    update_op(data_, grad().data_);
+  }
+
 private:
   // The shape of the tensor.
   Shape shape_;

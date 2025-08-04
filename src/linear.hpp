@@ -26,7 +26,7 @@ public:
   // This will require allocating new tensors for each forward pass.
   // Therefore, only allow the batch size to be specified during the forward
   // pass after a tensor caching layer is implemented.
-  explicit Linear(
+  Linear(
       Linear::Weights &&
           weights, // NOLINT(cppcoreguidelines-rvalue-reference-param-not-moved)
       Linear::Biases &&

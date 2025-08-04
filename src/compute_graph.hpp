@@ -34,8 +34,8 @@ public:
   //
   // The provided node must be a non-null root data node.
   // The provided handler must not be null.
-  explicit ComputeGraph(std::shared_ptr<ComputeGraphData> root,
-                        std::function<void()> init_root_derivative);
+  ComputeGraph(std::shared_ptr<ComputeGraphData> root,
+               std::function<void()> init_root_derivative);
 
   // Propagate the backward pass.
   //
@@ -124,7 +124,7 @@ public:
 
   // Constructs a compute graph operation with the given operands, backward
   // handlers, and results.
-  explicit ComputeGraphOperation(
+  ComputeGraphOperation(
       Private,
       std::initializer_list<OperandWithBackwardHandler>
           operands_with_backward_handlers,
@@ -196,7 +196,7 @@ public:
   //
   // The zero gradient handler is responsible for zeroing the gradient of the
   // data node.
-  explicit ComputeGraphData(Private, std::function<void()> zero_grad_handler);
+  ComputeGraphData(Private, std::function<void()> zero_grad_handler);
 
   // Create a new data node with a null zero gradient handler.
   static auto create() -> std::shared_ptr<ComputeGraphData>;

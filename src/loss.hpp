@@ -16,8 +16,7 @@ public:
 
   // Constructs a cross-entropy loss function with the given batch size
   // and number of classes.
-  explicit CrossEntropyLoss(dimension_size_t batch_size,
-                            dimension_size_t num_classes)
+  CrossEntropyLoss(dimension_size_t batch_size, dimension_size_t num_classes)
       : softmax_out_(Tensor<T>(Shape{batch_size, num_classes})),
         log_out_(Tensor<T>(Shape{batch_size, num_classes})),
         mul_out_(Tensor<T>(Shape{batch_size, num_classes})),
