@@ -2,10 +2,11 @@
 
 #include <stdexcept>
 
+#include "module.hpp"
 #include "shape.hpp"
 #include "tensor.hpp"
 
-template <typename T> class Linear {
+template <typename T> class Linear : public Module<T> {
 public:
   class Weights;
   class Biases;
@@ -41,6 +42,8 @@ public:
                                   "must match the number of elements in "
                                   "the biases.");
     }
+    Module<T>::register_parameter(weights_);
+    Module<T>::register_parameter(biases_);
   }
 
   // Forward pass.
@@ -52,6 +55,12 @@ public:
     return input.matmul(weights_, matmul_out_)
         .add(biases_.broadcast(broadcast_out_), add_out_);
   }
+
+  // Returns the weights of the linear layer.
+  [[nodiscard]] auto weights() const -> const Tensor<T> & { return weights_; }
+
+  // Returns the biases of the linear layer.
+  [[nodiscard]] auto biases() const -> const Tensor<T> & { return biases_; }
 
   // Weights is a wrapper around a tensor that represents the weights of a
   // linear layer.

@@ -506,7 +506,7 @@ public:
   // If the tensor does not require a gradient, a logic error is thrown.
   // If the tensor does not have a gradient from a backward pass, a logic error
   // is thrown.
-  [[nodiscard]] auto grad() -> Tensor<T> & {
+  [[nodiscard]] auto grad() const -> const Tensor<T> & {
     if (!node_->is_leaf()) {
       throw std::logic_error(
           "Only leaf tensors have their gradients persisted.");

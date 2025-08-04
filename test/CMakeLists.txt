@@ -5,7 +5,7 @@ add_executable(test
   test_tensor.cpp
   test_linear.cpp
   test_loss.cpp
-  test_forward.cpp
+  test_network.cpp
   test_graph.cpp
 )
 

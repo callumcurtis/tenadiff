@@ -698,7 +698,7 @@ TEST_CASE("backward pass after add") {
   c.sum(d);
   auto compute_graph = d.compute_graph();
   REQUIRE_NOTHROW(compute_graph.backward());
-  auto &a_grad = a.grad();
+  const auto &a_grad = a.grad();
   REQUIRE(a_grad.at({0, 0}) == 1);
   REQUIRE(a_grad.at({0, 1}) == 1);
   REQUIRE(a_grad.at({0, 2}) == 1);
@@ -709,7 +709,7 @@ TEST_CASE("backward pass after add") {
   REQUIRE(a_grad.at({1, 2}) == 1);
   REQUIRE(a_grad.at({1, 3}) == 1);
   REQUIRE(a_grad.at({1, 4}) == 1);
-  auto &b_grad = b.grad();
+  const auto &b_grad = b.grad();
   REQUIRE(b_grad.at({0, 0}) == 1);
   REQUIRE(b_grad.at({0, 1}) == 1);
   REQUIRE(b_grad.at({0, 2}) == 1);
@@ -747,7 +747,7 @@ TEST_CASE("backward pass after add with two usages of leaf tensor") {
   auto compute_graph = h.compute_graph();
   REQUIRE_NOTHROW(compute_graph.backward());
 
-  auto &a_grad = a.grad();
+  const auto &a_grad = a.grad();
   REQUIRE(a_grad.at({0, 0}) == 2);
   REQUIRE(a_grad.at({0, 1}) == 2);
   REQUIRE(a_grad.at({0, 2}) == 2);
@@ -759,7 +759,7 @@ TEST_CASE("backward pass after add with two usages of leaf tensor") {
   REQUIRE(a_grad.at({1, 3}) == 2);
   REQUIRE(a_grad.at({1, 4}) == 2);
 
-  auto &f_grad = f.grad();
+  const auto &f_grad = f.grad();
   REQUIRE(f_grad.at({0, 0}) == 1);
   REQUIRE(f_grad.at({0, 1}) == 1);
   REQUIRE(f_grad.at({0, 2}) == 1);
@@ -815,7 +815,7 @@ TEST_CASE("multiple forward and backward passes, resetting after each") {
     auto compute_graph = h.compute_graph();
     REQUIRE_NOTHROW(compute_graph.backward());
 
-    auto &a_grad = a.grad();
+    const auto &a_grad = a.grad();
     REQUIRE(a_grad.at({0, 0}) == 2);
     REQUIRE(a_grad.at({0, 1}) == 2);
     REQUIRE(a_grad.at({0, 2}) == 2);
@@ -827,7 +827,7 @@ TEST_CASE("multiple forward and backward passes, resetting after each") {
     REQUIRE(a_grad.at({1, 3}) == 2);
     REQUIRE(a_grad.at({1, 4}) == 2);
 
-    auto &f_grad = f.grad();
+    const auto &f_grad = f.grad();
     REQUIRE(f_grad.at({0, 0}) == 1);
     REQUIRE(f_grad.at({0, 1}) == 1);
     REQUIRE(f_grad.at({0, 2}) == 1);
@@ -887,7 +887,7 @@ TEST_CASE("backward pass after power of 2") {
   b.sum(c);
   auto compute_graph = c.compute_graph();
   REQUIRE_NOTHROW(compute_graph.backward());
-  auto &a_grad = a.grad();
+  const auto &a_grad = a.grad();
   const double margin = 1e-6;
   REQUIRE_THAT(a_grad.at({0, 0}), Catch::Matchers::WithinAbs(-2.0, margin));
   REQUIRE_THAT(a_grad.at({0, 1}), Catch::Matchers::WithinAbs(-8.0, margin));
@@ -911,7 +911,7 @@ TEST_CASE("backward pass after power of 3") {
   b.sum(c);
   auto compute_graph = c.compute_graph();
   REQUIRE_NOTHROW(compute_graph.backward());
-  auto &a_grad = a.grad();
+  const auto &a_grad = a.grad();
   const double margin = 1e-6;
   REQUIRE_THAT(a_grad.at({0, 0}), Catch::Matchers::WithinAbs(3.0, margin));
   REQUIRE_THAT(a_grad.at({0, 1}), Catch::Matchers::WithinAbs(48.0, margin));
@@ -935,7 +935,7 @@ TEST_CASE("backward pass after power of -2") {
   b.sum(c);
   auto compute_graph = c.compute_graph();
   REQUIRE_NOTHROW(compute_graph.backward());
-  auto &a_grad = a.grad();
+  const auto &a_grad = a.grad();
   const double margin = 1e-6;
   REQUIRE_THAT(a_grad.at({0, 0}), Catch::Matchers::WithinAbs(2.0, margin));
   REQUIRE_THAT(a_grad.at({0, 1}), Catch::Matchers::WithinAbs(0.03125, margin));
@@ -967,7 +967,7 @@ TEST_CASE("relu backward pass") {
 
   compute_graph.backward();
 
-  auto &a_grad = a.grad();
+  const auto &a_grad = a.grad();
 
   double margin = 1e-6;
 
@@ -1002,7 +1002,7 @@ TEST_CASE("log backward pass") {
 
   compute_graph.backward();
 
-  auto &a_grad = a.grad();
+  const auto &a_grad = a.grad();
 
   double margin = 1e-6;
 
@@ -1049,7 +1049,7 @@ TEST_CASE("neg backward pass") {
 
   compute_graph.backward();
 
-  auto &a_grad = a.grad();
+  const auto &a_grad = a.grad();
 
   double margin = 1e-6;
 
@@ -1089,7 +1089,7 @@ TEST_CASE("softmax backward pass with dim 1") {
 
   compute_graph.backward();
 
-  auto &a_grad = a.grad();
+  const auto &a_grad = a.grad();
 
   double margin = 1e-6;
 
@@ -1162,7 +1162,7 @@ TEST_CASE("softmax backward pass with dim 0") {
 
   compute_graph.backward();
 
-  auto &a_grad = a.grad();
+  const auto &a_grad = a.grad();
 
   double margin = 1e-6;
 
@@ -1385,8 +1385,8 @@ TEST_CASE("mul backward pass") {
 
   double margin = 1e-6;
 
-  auto &a_grad = a.grad();
-  auto &b_grad = b.grad();
+  const auto &a_grad = a.grad();
+  const auto &b_grad = b.grad();
 
   REQUIRE_THAT(a_grad.at({0, 0}), Catch::Matchers::WithinAbs(-5.0, margin));
   REQUIRE_THAT(a_grad.at({0, 1}), Catch::Matchers::WithinAbs(3.0, margin));
@@ -1538,7 +1538,7 @@ TEST_CASE("matmul backward pass") {
 
   const double margin = 1e-6;
 
-  auto &a_grad = a.grad();
+  const auto &a_grad = a.grad();
 
   REQUIRE_THAT(a_grad.at({0, 0}),
                Catch::Matchers::WithinAbs(0.4521999955177307, margin));
@@ -1733,7 +1733,7 @@ TEST_CASE("matmul backward pass") {
   REQUIRE_THAT(a_grad.at({2, 31}),
                Catch::Matchers::WithinAbs(-0.6485999822616577, margin));
 
-  auto &b_grad = b.grad();
+  const auto &b_grad = b.grad();
 
   REQUIRE_THAT(b_grad.at({0, 0}),
                Catch::Matchers::WithinAbs(-0.22554999589920044, margin));
