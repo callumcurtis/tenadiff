@@ -145,7 +145,8 @@ TEST_CASE(
 
 TEST_CASE("broadcasting a tensor from 1x3 to 3x3") {
   Tensor<int> a(Shape{1, 3}, std::vector<int>{1, 2, 3});
-  Tensor<int> b = Tensor<int>::broadcast(a, Shape{3, 3});
+  Tensor<int> b(Shape{3, 3});
+  a.broadcast(b);
   REQUIRE(b.shape() == Shape{3, 3});
   REQUIRE(b.at({0, 0}) == 1);
   REQUIRE(b.at({0, 1}) == 2);
@@ -160,7 +161,8 @@ TEST_CASE("broadcasting a tensor from 1x3 to 3x3") {
 
 TEST_CASE("broadcasting a tensor from 2x1 to 2x3") {
   Tensor<int> a(Shape{2, 1}, std::vector<int>{1, 2});
-  Tensor<int> b = Tensor<int>::broadcast(a, Shape{2, 3});
+  Tensor<int> b(Shape{2, 3});
+  a.broadcast(b);
   REQUIRE(b.shape() == Shape{2, 3});
   REQUIRE(b.at({0, 0}) == 1);
   REQUIRE(b.at({0, 1}) == 1);
@@ -172,7 +174,8 @@ TEST_CASE("broadcasting a tensor from 2x1 to 2x3") {
 
 TEST_CASE("broadcasting a tensor from 2x1x3 to 2x2x3") {
   Tensor<int> a(Shape{2, 1, 3}, std::vector<int>{1, 2, 3, 4, 5, 6});
-  Tensor<int> b = Tensor<int>::broadcast(a, Shape{2, 2, 3});
+  Tensor<int> b(Shape{2, 2, 3});
+  a.broadcast(b);
   REQUIRE(b.shape() == Shape{2, 2, 3});
   REQUIRE(b.at({0, 0, 0}) == 1);
   REQUIRE(b.at({0, 0, 1}) == 2);
@@ -190,7 +193,8 @@ TEST_CASE("broadcasting a tensor from 2x1x3 to 2x2x3") {
 
 TEST_CASE("broadcasting a tensor from 1x3x1 to 2x3x3") {
   Tensor<int> a(Shape{1, 3, 1}, std::vector<int>{1, 2, 3});
-  Tensor<int> b = Tensor<int>::broadcast(a, Shape{2, 3, 3});
+  Tensor<int> b(Shape{2, 3, 3});
+  a.broadcast(b);
   REQUIRE(b.shape() == Shape{2, 3, 3});
   REQUIRE(b.at({0, 0, 0}) == 1);
   REQUIRE(b.at({0, 0, 1}) == 1);
@@ -214,7 +218,8 @@ TEST_CASE("broadcasting a tensor from 1x3x1 to 2x3x3") {
 
 TEST_CASE("broadcasting a tensor from 1 to 8") {
   Tensor<int> a(Shape{1}, std::vector<int>{1});
-  Tensor<int> b = Tensor<int>::broadcast(a, Shape{8});
+  Tensor<int> b(Shape{8});
+  a.broadcast(b);
   REQUIRE(b.shape() == Shape{8});
   REQUIRE(b.at({0}) == 1);
   REQUIRE(b.at({1}) == 1);
@@ -228,13 +233,14 @@ TEST_CASE("broadcasting a tensor from 1 to 8") {
 
 TEST_CASE("broadcasting a tensor from 3x2 to 3x3 fails") {
   Tensor<int> a(Shape{3, 2}, std::vector<int>(6));
-  REQUIRE_THROWS_AS(Tensor<int>::broadcast(a, Shape{3, 3}),
-                    std::invalid_argument);
+  Tensor<int> b(Shape{3, 3});
+  REQUIRE_THROWS_AS(a.broadcast(b), std::invalid_argument);
 }
 
 TEST_CASE("broadcasting a tensor to the same shape is a copy") {
   Tensor<int> a(Shape{2, 2}, std::vector<int>{1, 2, 3, 4});
-  Tensor<int> b = Tensor<int>::broadcast(a, Shape{2, 2});
+  Tensor<int> b(Shape{2, 2});
+  a.broadcast(b);
   REQUIRE(&b != &a);
   REQUIRE(b.shape() == Shape{2, 2});
   REQUIRE(b.at({0, 0}) == 1);
@@ -245,8 +251,8 @@ TEST_CASE("broadcasting a tensor to the same shape is a copy") {
 
 TEST_CASE("broadcasting tensors to shape with different number of dimensions") {
   Tensor<int> a(Shape{2, 1}, std::vector<int>{1, 2});
-  REQUIRE_THROWS_AS(Tensor<int>::broadcast(a, Shape{2, 3, 1}),
-                    std::invalid_argument);
+  Tensor<int> b(Shape{2, 3, 1});
+  REQUIRE_THROWS_AS(a.broadcast(b), std::invalid_argument);
 }
 
 TEST_CASE("adding two tensors with compatible dimensions") {
@@ -1208,6 +1214,155 @@ TEST_CASE("softmax backward pass with dim 0") {
                Catch::Matchers::WithinAbs(-0.18171551823616028, margin));
   REQUIRE_THAT(a_grad.at({3, 5}),
                Catch::Matchers::WithinAbs(-7.846011430956423e-05, margin));
+}
+
+TEST_CASE("broadcast backward pass from 1x3 to 3x3") {
+  Tensor<double> a(Shape{1, 3}, std::vector<double>{-3.0, 0.0, 5.0});
+  Tensor<double> b(Shape{3, 3});
+  Tensor<double> c(Shape{3, 3});
+  Tensor<double> d(Shape{1});
+
+  a.set_requires_grad(true);
+  a.broadcast(b);
+  b.pow(2, c);
+  c.sum(d);
+
+  auto compute_graph = d.compute_graph();
+
+  compute_graph.backward();
+
+  auto &a_grad = a.grad();
+
+  double margin = 1e-6;
+
+  REQUIRE(a_grad.at({0, 0}) == -18.0);
+  REQUIRE(a_grad.at({0, 1}) == 0.0);
+  REQUIRE(a_grad.at({0, 2}) == 30.0);
+}
+
+TEST_CASE("broadcast backward pass from 2x1 to 2x3") {
+  Tensor<double> a(Shape{2, 1}, std::vector<double>{-3.0, 5.0});
+  Tensor<double> b(Shape{2, 3});
+  Tensor<double> c(Shape{2, 3});
+  Tensor<double> d(Shape{1});
+
+  a.set_requires_grad(true);
+  a.broadcast(b);
+  b.pow(2, c);
+  c.sum(d);
+
+  auto compute_graph = d.compute_graph();
+
+  compute_graph.backward();
+
+  auto &a_grad = a.grad();
+
+  double margin = 1e-6;
+
+  REQUIRE(a_grad.at({0, 0}) == -18.0);
+  REQUIRE(a_grad.at({1, 0}) == 30.0);
+}
+
+TEST_CASE("broadcast backward pass from 2x1x3 to 2x2x3") {
+  Tensor<double> a(Shape{2, 1, 3},
+                   std::vector<double>{-3.0, 0.0, 5.0, 6.0, -4.0, -1.0});
+  Tensor<double> b(Shape{2, 2, 3});
+  Tensor<double> c(Shape{2, 2, 3});
+  Tensor<double> d(Shape{1});
+
+  a.set_requires_grad(true);
+  a.broadcast(b);
+  b.pow(2, c);
+  c.sum(d);
+
+  auto compute_graph = d.compute_graph();
+
+  compute_graph.backward();
+
+  auto &a_grad = a.grad();
+
+  double margin = 1e-6;
+
+  REQUIRE(a_grad.at({0, 0, 0}) == -12.0);
+  REQUIRE(a_grad.at({0, 0, 1}) == 0.0);
+  REQUIRE(a_grad.at({0, 0, 2}) == 20.0);
+  REQUIRE(a_grad.at({1, 0, 0}) == 24.0);
+  REQUIRE(a_grad.at({1, 0, 1}) == -16.0);
+  REQUIRE(a_grad.at({1, 0, 2}) == -4.0);
+}
+
+TEST_CASE("broadcast backward pass from 1x3x1 to 2x3x3") {
+  Tensor<double> a(Shape{1, 3, 1}, std::vector<double>{-3.0, 0.0, 5.0});
+  Tensor<double> b(Shape{2, 3, 3});
+  Tensor<double> c(Shape{2, 3, 3});
+  Tensor<double> d(Shape{1});
+
+  a.set_requires_grad(true);
+  a.broadcast(b);
+  b.pow(2, c);
+  c.sum(d);
+
+  auto compute_graph = d.compute_graph();
+
+  compute_graph.backward();
+
+  auto &a_grad = a.grad();
+
+  double margin = 1e-6;
+
+  REQUIRE(a_grad.at({0, 0, 0}) == -36.0);
+  REQUIRE(a_grad.at({0, 1, 0}) == 0.0);
+  REQUIRE(a_grad.at({0, 2, 0}) == 60.0);
+}
+
+TEST_CASE("broadcast backward pass from from 1 to 8") {
+  Tensor<double> a(Shape{1}, std::vector<double>{-3.0});
+  Tensor<double> b(Shape{8});
+  Tensor<double> c(Shape{8});
+  Tensor<double> d(Shape{1});
+
+  a.set_requires_grad(true);
+  a.broadcast(b);
+  b.pow(2, c);
+  c.sum(d);
+
+  auto compute_graph = d.compute_graph();
+
+  compute_graph.backward();
+
+  auto &a_grad = a.grad();
+
+  double margin = 1e-6;
+
+  REQUIRE(a_grad.at({0}) == -48.0);
+}
+
+TEST_CASE("broadcast backward pass for the same shape") {
+  Tensor<double> a(Shape{2, 3},
+                   std::vector<double>{-3.0, 0.0, 5.0, 6.0, -4.0, -1.0});
+  Tensor<double> b(Shape{2, 3});
+  Tensor<double> c(Shape{2, 3});
+  Tensor<double> d(Shape{1});
+
+  a.set_requires_grad(true);
+  a.broadcast(b);
+  b.pow(2, c);
+  c.sum(d);
+
+  auto compute_graph = d.compute_graph();
+
+  compute_graph.backward();
+
+  auto &a_grad = a.grad();
+
+  double margin = 1e-6;
+
+  REQUIRE(a_grad.at({0, 0}) == -6.0);
+  REQUIRE(a_grad.at({0, 1}) == 0.0);
+  REQUIRE(a_grad.at({0, 2}) == 10.0);
+  REQUIRE(a_grad.at({1, 0}) == 12.0);
+  REQUIRE(a_grad.at({1, 1}) == -8.0);
+  REQUIRE(a_grad.at({1, 2}) == -2.0);
 }
 
 TEST_CASE("mul backward pass") {

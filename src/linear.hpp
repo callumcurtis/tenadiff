@@ -20,6 +20,11 @@ public:
   // The biases must be of size (1, output_size).
   // The batch size is the number of examples in the input tensor
   // during the forward pass.
+  //
+  // TODO: allow the batch size to be specified during the forward pass.
+  // This will require allocating new tensors for each forward pass.
+  // Therefore, only allow the batch size to be specified during the forward
+  // pass after a tensor caching layer is implemented.
   explicit Linear(
       Linear::Weights &&
           weights, // NOLINT(cppcoreguidelines-rvalue-reference-param-not-moved)
@@ -27,8 +32,8 @@ public:
           biases, // NOLINT(cppcoreguidelines-rvalue-reference-param-not-moved)
       dimension_size_t batch_size)
       : weights_(std::move(weights.tensor_)),
-        biases_(Tensor<T>::broadcast(
-            biases.tensor_, {batch_size, biases.tensor_.shape().numel()})),
+        biases_(std::move(biases.tensor_)),
+        broadcast_out_(Tensor<T>(Shape{batch_size, biases_.shape().numel()})),
         matmul_out_(Tensor<T>(Shape{batch_size, weights_.shape()[1]})),
         add_out_(Tensor<T>(Shape{batch_size, weights_.shape()[1]})) {
     if (weights_.shape()[1] != biases_.shape()[1]) {
@@ -44,7 +49,8 @@ public:
   // The output will be of shape (batch_size, output_size).
   // The returned tensor will be modified in-place during each forward pass.
   [[nodiscard]] auto operator()(Tensor<T> &input) -> Tensor<T> & {
-    return input.matmul(weights_, matmul_out_).add(biases_, add_out_);
+    return input.matmul(weights_, matmul_out_)
+        .add(biases_.broadcast(broadcast_out_), add_out_);
   }
 
   // Weights is a wrapper around a tensor that represents the weights of a
@@ -94,6 +100,7 @@ private:
   // Biases have shape (batch_size, output_size).
   Tensor<T> biases_;
   // Tensors to store the outputs of the tensor operations.
+  Tensor<T> broadcast_out_;
   Tensor<T> matmul_out_;
   Tensor<T> add_out_;
 };

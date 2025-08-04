@@ -98,14 +98,13 @@ public:
     return at(std::span<const dimension_size_t>(index.begin(), index.size()));
   }
 
-  // Broadcast returns a new tensor by broadcasting the source tensor to the
-  // target shape.
+  // Broadcasts the current tensor into the output tensor.
   //
-  // The source tensor's shape and the target shape must be compatible for
-  // broadcasting. The two shapes are compatible if the source shape has the
-  // same number of dimensions as the target shape, and each dimension in the
-  // source shape is either equal to the corresponding dimension in the target
-  // shape, or is 1.
+  // The current tensor's shape and the output tensor's shape must be compatible
+  // for broadcasting. The two shapes are compatible if the current shape has
+  // the same number of dimensions as the output shape, and each dimension in
+  // the current shape is either equal to the corresponding dimension in the
+  // output shape, or is 1.
   //
   // For example, a tensor with shape [2, 1, 3] can be broadcast to a tensor
   // with shape [2, 2, 3] by replicating the elements of the tensor along the
@@ -116,67 +115,48 @@ public:
   //
   // PyTorch achieves broadcasting using views that provide a reshaped
   // representation of the underlying storage. We opt for a simpler approach
-  // and materialize a new tensor.
+  // and materialize into the output tensor.
   //
-  // This method is static to indicate that the compute graph is not affected
-  // by the broadcast operation. This method is intended to be called once to
-  // create an input tensor with the correct shape before training, and is not
-  // intended to be called during each forward pass.
-  [[nodiscard]] static auto broadcast(const Tensor &source, const Shape &shape)
-      -> Tensor {
-    // TODO: move to an instance method that is included in the compute graph.
+  // Returns the output tensor to enable method chaining.
+  auto broadcast(Tensor &out) -> Tensor & {
+    ComputeGraphOperation::create(
+        {
+            {this->node_,
+             [this, &out]() {
+               // d_this += d_out, accumulating over broadcasted dimensions
 
-    if (source.shape_.numdim() != shape.numdim()) {
-      throw std::invalid_argument("Cannot broadcast: source shape " +
-                                  source.shape_.to_string() +
-                                  " and target shape " + shape.to_string() +
-                                  " must have the same "
-                                  "number of dimensions.");
-    }
+               auto &this_gradient = this->ensured_gradient();
 
-    // Check that the source shape is compatible with the target shape.
-    for (dimension_count_t i = 0; i < source.shape_.numdim(); ++i) {
-      const dimension_size_t source_dim_val = source.shape_[i];
-      const dimension_size_t target_dim_val = shape[i];
+               std::vector<dimension_size_t> out_idx(out.shape_.numdim(), 0);
+               dimension_size_t flat_this_idx = 0;
 
-      if (source_dim_val != 1 && source_dim_val != target_dim_val) {
-        throw std::invalid_argument(
-            "Shapes are not compatible under the given "
-            "broadcasting rules: dimension mismatch at "
-            "index " +
-            std::to_string(i) + " (source: " + std::to_string(source_dim_val) +
-            ", target: " + std::to_string(target_dim_val) + ").");
-      }
-    }
+               // TODO: iterate over the current tensor for better cache
+               // locality.
+               for (dimension_size_t flat_out_idx = 0;
+                    flat_out_idx < out.shape_.numel(); ++flat_out_idx) {
 
-    // TODO: instead of copying to a different tensor, return a view of the
-    // source tensor. This would require separating tensor storage from the
-    // view.
+                 this_gradient.data_[flat_this_idx] +=
+                     out.gradient_->data_[flat_out_idx];
 
-    Tensor<T> target(shape);
-    std::vector<dimension_size_t> target_idx(shape.numdim(), 0);
-    dimension_size_t flat_source_idx = 0;
-
-    // TODO: iterate over the source tensor for better cache locality.
-    for (dimension_size_t flat_target_idx = 0; flat_target_idx < shape.numel();
-         ++flat_target_idx) {
-      target.data_[flat_target_idx] = source.data_[flat_source_idx];
-
-      for (dimension_count_t dim_idx = shape.numdim(); dim_idx-- > 0;) {
-        if (source.shape_[dim_idx] != 1) {
-          flat_source_idx += source.strides_[dim_idx];
-        }
-        ++target_idx[dim_idx];
-        if (target_idx[dim_idx] < shape[dim_idx]) {
-          break;
-        }
-        if (source.shape_[dim_idx] != 1) {
-          flat_source_idx -= target_idx[dim_idx] * source.strides_[dim_idx];
-        }
-        target_idx[dim_idx] = 0;
-      }
-    }
-    return target;
+                 for (dimension_count_t dim_idx = out.shape_.numdim();
+                      dim_idx-- > 0;) {
+                   if (shape_[dim_idx] != 1) {
+                     flat_this_idx += strides_[dim_idx];
+                   }
+                   ++out_idx[dim_idx];
+                   if (out_idx[dim_idx] < out.shape_[dim_idx]) {
+                     break;
+                   }
+                   if (shape_[dim_idx] != 1) {
+                     flat_this_idx -= out_idx[dim_idx] * strides_[dim_idx];
+                   }
+                   out_idx[dim_idx] = 0;
+                 }
+               }
+             }},
+        },
+        {out.node_});
+    return broadcast_(out);
   }
 
   // Transpose returns a new tensor by transposing the source tensor.
@@ -861,6 +841,59 @@ private:
 
   // Fill the tensor with zeros in-place.
   auto zero_() -> void { std::fill(data_.begin(), data_.end(), T(0)); }
+
+  auto broadcast_(Tensor &out) const -> Tensor & {
+    if (shape_.numdim() != out.shape_.numdim()) {
+      throw std::invalid_argument("Cannot broadcast: source shape " +
+                                  shape_.to_string() + " and output shape " +
+                                  out.shape_.to_string() +
+                                  " must have the same "
+                                  "number of dimensions.");
+    }
+
+    // Check that the current shape is compatible with the output shape.
+    for (dimension_count_t i = 0; i < shape_.numdim(); ++i) {
+      const dimension_size_t this_dim_val = shape_[i];
+      const dimension_size_t out_dim_val = out.shape_[i];
+
+      if (this_dim_val != 1 && this_dim_val != out_dim_val) {
+        throw std::invalid_argument(
+            "Shapes are not compatible under the given "
+            "broadcasting rules: dimension mismatch at "
+            "index " +
+            std::to_string(i) + " (source: " + std::to_string(this_dim_val) +
+            ", output: " + std::to_string(out_dim_val) + ").");
+      }
+    }
+
+    // TODO: instead of copying to a different tensor, return a view of the
+    // current tensor. This would require separating tensor storage from the
+    // view.
+
+    std::vector<dimension_size_t> out_idx(out.shape_.numdim(), 0);
+    dimension_size_t flat_this_idx = 0;
+
+    // TODO: iterate over the current tensor for better cache locality.
+    for (dimension_size_t flat_out_idx = 0; flat_out_idx < out.shape_.numel();
+         ++flat_out_idx) {
+      out.data_[flat_out_idx] = data_[flat_this_idx];
+
+      for (dimension_count_t dim_idx = out.shape_.numdim(); dim_idx-- > 0;) {
+        if (shape_[dim_idx] != 1) {
+          flat_this_idx += strides_[dim_idx];
+        }
+        ++out_idx[dim_idx];
+        if (out_idx[dim_idx] < out.shape_[dim_idx]) {
+          break;
+        }
+        if (shape_[dim_idx] != 1) {
+          flat_this_idx -= out_idx[dim_idx] * strides_[dim_idx];
+        }
+        out_idx[dim_idx] = 0;
+      }
+    }
+    return out;
+  }
 
   // Returns the tensor's gradient, creating it if it does not exist.
   [[nodiscard]] auto ensured_gradient() -> Tensor<T> & {
