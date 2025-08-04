@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-#include "graph.hpp"
+#include "compute_graph.hpp"
 #include "shape.hpp"
 
 // Tensor describes a multi-dimensional array of elements of type T.

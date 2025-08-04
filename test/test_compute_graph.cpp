@@ -1,6 +1,6 @@
 #include <catch2/catch_all.hpp>
 
-#include "graph.hpp"
+#include "compute_graph.hpp"
 
 TEST_CASE("ComputeGraphData basic functionality") {
   SECTION("Default state") {

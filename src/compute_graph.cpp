@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-#include "graph.hpp"
+#include "compute_graph.hpp"
 
 ComputeGraph::ComputeGraph(std::shared_ptr<ComputeGraphData> root,
                            std::function<void()> init_root_derivative)
