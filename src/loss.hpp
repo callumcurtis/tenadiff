@@ -2,11 +2,10 @@
 
 #include <stdexcept>
 
-#include "module.hpp"
 #include "shape.hpp"
 #include "tensor.hpp"
 
-template <typename T> class CrossEntropyLoss : public Module<T> {
+template <typename T> class CrossEntropyLoss {
 public:
   class Predictions;
   class Targets;

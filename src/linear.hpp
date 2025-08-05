@@ -2,11 +2,10 @@
 
 #include <stdexcept>
 
-#include "module.hpp"
 #include "shape.hpp"
 #include "tensor.hpp"
 
-template <typename T> class Linear : public Module<T> {
+template <typename T> class Linear {
 public:
   class Weights;
   class Biases;
@@ -43,8 +42,8 @@ public:
                                   "must match the number of elements in "
                                   "the biases.");
     }
-    Module<T>::register_parameter(*weights_);
-    Module<T>::register_parameter(*biases_);
+    weights_->set_requires_grad(true);
+    biases_->set_requires_grad(true);
   }
 
   // Forward pass.
