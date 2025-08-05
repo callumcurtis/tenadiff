@@ -325,8 +325,8 @@ public:
                // TODO: allow tensors with greater than 2 dimensions.
                // This limitation is required here and by the softmax_ method.
 
-               const dimension_size_t fixed_dim = 1 - dim;
-               const dimension_size_t varying_dim = dim;
+               const dimension_count_t fixed_dim = 1 - dim;
+               const dimension_count_t varying_dim = dim;
                auto to_flat_idx = [this, fixed_dim, varying_dim](
                                       dimension_size_t flat_fixed_idx,
                                       dimension_size_t flat_varying_idx) {
@@ -617,6 +617,10 @@ private:
   // During the backward pass, gradients are moved through inner nodes
   // toward the leaves. The gradient is only persisted for leaf tensors
   // requiring a gradient.
+  //
+  // We can use a unique pointer here because the gradient does not
+  // have a data node, is not included in the compute graph, and is
+  // therefore not required to be shared.
   std::unique_ptr<Tensor> gradient_;
 
   // Apply the provided unary operation to the current tensor and store the
@@ -767,8 +771,8 @@ private:
       throw std::invalid_argument("The dimension must exist in the shape.");
     }
 
-    const dimension_size_t fixed_dim = 1 - dim;
-    const dimension_size_t varying_dim = dim;
+    const dimension_count_t fixed_dim = 1 - dim;
+    const dimension_count_t varying_dim = dim;
     auto to_flat_idx = [this, fixed_dim,
                         varying_dim](dimension_size_t flat_fixed_idx,
                                      dimension_size_t flat_varying_idx) {

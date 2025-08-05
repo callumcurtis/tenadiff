@@ -136,7 +136,7 @@ TEST_CASE("multi-class classifier forward and backward pass") {
                           -0.0800, 0.1143, 0.0287, 0.0907, 0.0151, 0.0178,
                           0.0738, 0.0142, 0.1302, -0.0767}));
 
-  Linear<double> linear1(std::move(weights1), std::move(biases1), batch_size);
+  Linear<double> linear1(weights1, biases1, batch_size);
   auto activated_linear1 = Tensor<double>::create(Shape{batch_size, h1_dim});
 
   Linear<double>::Weights weights2(Tensor<double>::create(
@@ -166,7 +166,7 @@ TEST_CASE("multi-class classifier forward and backward pass") {
       Shape{1, h2_dim}, std::vector<double>{-0.1909, -0.1755, 0.1311, -0.1313,
                                             0.0415, 0.1971, 0.0854, -0.1206}));
 
-  Linear<double> linear2(std::move(weights2), std::move(biases2), batch_size);
+  Linear<double> linear2(weights2, biases2, batch_size);
   auto activated_linear2 = Tensor<double>::create(Shape{batch_size, h2_dim});
 
   Linear<double>::Weights weights3(Tensor<double>::create(
@@ -181,7 +181,7 @@ TEST_CASE("multi-class classifier forward and backward pass") {
   Linear<double>::Biases biases3(Tensor<double>::create(
       Shape{1, o_dim}, std::vector<double>{-0.1510, -0.3314, 0.0146, -0.1361}));
 
-  Linear<double> linear3(std::move(weights3), std::move(biases3), batch_size);
+  Linear<double> linear3(weights3, biases3, batch_size);
 
   auto &linear3_output =
       linear3(linear2(linear1(*inputs).relu(*activated_linear1))

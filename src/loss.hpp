@@ -33,16 +33,17 @@ public:
   // The returned tensor will be modified in-place during each forward pass.
   [[nodiscard]] auto operator()(Predictions predictions, Targets targets)
       -> Tensor<T> & {
-    if (predictions.tensor_.shape() != targets.tensor_.shape()) {
+    if (predictions.tensor_.get().shape() != targets.tensor_.get().shape()) {
       throw std::invalid_argument("The predictions and targets must have the "
                                   "same shape.");
     }
-    if (predictions.tensor_.shape() != softmax_out_->shape()) {
+    if (predictions.tensor_.get().shape() != softmax_out_->shape()) {
       throw std::invalid_argument(
           "The predictions and targets do not match the "
           "shape of the loss function.");
     }
-    return predictions.tensor_.softmax(1, *softmax_out_)
+    return predictions.tensor_.get()
+        .softmax(1, *softmax_out_)
         .log(*log_out_)
         .mul(targets.tensor_, *mul_out_)
         .neg(*neg_out_);
@@ -63,14 +64,13 @@ public:
 
     // Constructs a predictions object with the given predictions.
     explicit Predictions(Tensor<T> &predictions) : tensor_(predictions) {
-      if (tensor_.shape().numdim() != 2) {
+      if (tensor_.get().shape().numdim() != 2) {
         throw std::invalid_argument("The predictions must be a 2D tensor.");
       }
     }
 
   private:
-    Tensor<T>
-        &tensor_; // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
+    std::reference_wrapper<Tensor<T>> tensor_;
   };
 
   // Targets is a wrapper around a tensor that represents the targets of
@@ -88,14 +88,13 @@ public:
 
     // Constructs a targets object with the given targets.
     explicit Targets(Tensor<T> &targets) : tensor_(targets) {
-      if (tensor_.shape().numdim() != 2) {
+      if (tensor_.get().shape().numdim() != 2) {
         throw std::invalid_argument("The targets must be a 2D tensor.");
       }
     }
 
   private:
-    Tensor<T>
-        &tensor_; // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
+    std::reference_wrapper<Tensor<T>> tensor_;
   };
 
 private:

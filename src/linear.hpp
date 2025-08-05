@@ -25,12 +25,8 @@ public:
   // This will require allocating new tensors for each forward pass.
   // Therefore, only allow the batch size to be specified during the forward
   // pass after a tensor caching layer is implemented.
-  Linear(
-      Linear::Weights &&
-          weights, // NOLINT(cppcoreguidelines-rvalue-reference-param-not-moved)
-      Linear::Biases &&
-          biases, // NOLINT(cppcoreguidelines-rvalue-reference-param-not-moved)
-      dimension_size_t batch_size)
+  Linear(Linear::Weights weights, Linear::Biases biases,
+         dimension_size_t batch_size)
       : weights_(std::move(weights.tensor_)),
         biases_(std::move(biases.tensor_)),
         broadcast_out_(
@@ -63,7 +59,7 @@ public:
   [[nodiscard]] auto biases() const -> const Tensor<T> & { return *biases_; }
 
   // Weights is a wrapper around a tensor that represents the weights of a
-  // linear layer.
+  // linear layer. Used to disambiguate the tensors passed to the linear layer.
   class Weights {
     friend class Linear;
 
@@ -87,7 +83,7 @@ public:
   };
 
   // Biases is a wrapper around a tensor that represents the biases of a linear
-  // layer.
+  // layer. Used to disambiguate the tensors passed to the linear layer.
   class Biases {
     friend class Linear;
 
