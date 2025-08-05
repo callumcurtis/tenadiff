@@ -1,17 +1,17 @@
 #pragma once
 
-#include <cstddef>
-#include <initializer_list>
 #include <stdexcept>
 #include <vector>
 
+#include "compute_graph.hpp"
+#include "shape.hpp"
 #include "tensor.hpp"
 
 // Base class for all optimizers.
 //
 // Optimizers are responsible for updating parameters
-// after a backward pass.
-class Optimizer {
+// in a compute graph after a backward pass.
+template <typename T> class Optimizer {
 public:
   // Default constructor.
   Optimizer() = default;
@@ -25,39 +25,35 @@ public:
   auto operator=(const Optimizer &) -> Optimizer & = delete;
   auto operator=(Optimizer &&) -> Optimizer & = delete;
 
-  // Perform a single optimization step to update the parameters.
-  virtual auto step() -> void = 0;
+  // Perform a single optimization step on the parameters of a compute graph.
+  virtual auto step(ComputeGraph<Tensor<T>> &graph) -> void = 0;
 };
 
 // Stochastic gradient descent optimizer.
-template <typename T> class SGD : public Optimizer {
+template <typename T> class SGD : public Optimizer<T> {
 public:
   // No default constructor.
   SGD() = delete;
 
-  // Constructs an SGD optimizer with the given learning rate and parameters.
-  SGD(std::vector<Tensor<T> *> parameters, const T learning_rate)
-      : parameters_(std::move(parameters)), learning_rate_(learning_rate) {
-    if (parameters_.empty()) {
-      throw std::invalid_argument(
-          "There must be at least one parameter to optimize.");
-    }
+  // Constructs an SGD optimizer with the given learning rate.
+  explicit SGD(const T learning_rate) : learning_rate_(learning_rate) {
     if (learning_rate_ <= 0) {
       throw std::invalid_argument(
           "The learning rate must be positive and non-zero.");
     }
   }
 
-  // Constructs an SGD optimizer with the given learning rate and parameters.
-  SGD(std::initializer_list<Tensor<T> *> parameters, const T learning_rate)
-      : SGD(std::vector<Tensor<T> *>(parameters), learning_rate) {}
-
-  // Perform a single optimization step to update the parameters.
-  auto step() -> void override {
-    for (auto &parameter : parameters_) {
-      parameter->update(
+  // Perform a single optimization step on the parameters of a compute graph.
+  auto step(ComputeGraph<Tensor<T>> &graph) -> void override {
+    const auto &parameters = graph.parameters();
+    if (parameters.empty()) {
+      throw std::invalid_argument(
+          "The compute graph must have at least one parameter to optimize.");
+    }
+    for (auto &parameter : parameters) {
+      parameter->data()->update(
           [this](std::vector<T> &data, const std::vector<T> &grad) {
-            for (size_t i = 0; i < data.size(); ++i) {
+            for (dimension_size_t i = 0; i < data.size(); ++i) {
               data[i] -= learning_rate_ * grad[i];
             }
           });
@@ -65,9 +61,6 @@ public:
   }
 
 private:
-  // The parameters to optimize in each step.
-  std::vector<Tensor<T> *> parameters_;
-
   // The learning rate for the optimizer.
-  const T learning_rate_;
+  T learning_rate_;
 };

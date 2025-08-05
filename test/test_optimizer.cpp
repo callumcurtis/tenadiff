@@ -1,5 +1,6 @@
 #include <catch2/catch_all.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
+
 #include <stdexcept>
 
 #include "optimizer.hpp"
@@ -9,7 +10,7 @@ TEST_CASE("SGD optimizer") {
   auto b = Tensor<double>::create(Shape{2, 3});
   auto c = Tensor<double>::create(Shape{1});
 
-  SGD<double> optimizer({a.get()}, 0.1);
+  SGD<double> optimizer(0.1);
 
   a->set_requires_grad(true);
 
@@ -20,7 +21,7 @@ TEST_CASE("SGD optimizer") {
 
   compute_graph.backward();
 
-  optimizer.step();
+  optimizer.step(compute_graph);
 
   const double margin = 1e-6;
 
@@ -37,15 +38,18 @@ TEST_CASE("SGD optimizer") {
 }
 
 TEST_CASE("SGD with zero parameters") {
-  REQUIRE_THROWS_AS(SGD<double>({}, 0.1), std::invalid_argument);
+  auto a = Tensor<double>::create(Shape{1});
+  SGD<double> optimizer(0.1);
+  auto compute_graph = a->compute_graph();
+  REQUIRE_THROWS_AS(optimizer.step(compute_graph), std::invalid_argument);
 }
 
 TEST_CASE("SGD with zero learning rate") {
   auto a = Tensor<double>::create(Shape{2, 3}, {-4, 0, -3, 5, 12, 6});
-  REQUIRE_THROWS_AS(SGD<double>({a.get()}, 0.0), std::invalid_argument);
+  REQUIRE_THROWS_AS(SGD<double>(0.0), std::invalid_argument);
 }
 
 TEST_CASE("SGD with negative learning rate") {
   auto a = Tensor<double>::create(Shape{2, 3}, {-4, 0, -3, 5, 12, 6});
-  REQUIRE_THROWS_AS(SGD<double>({a.get()}, -0.1), std::invalid_argument);
+  REQUIRE_THROWS_AS(SGD<double>(-0.1), std::invalid_argument);
 }
