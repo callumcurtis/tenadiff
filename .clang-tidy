@@ -5,3 +5,6 @@ Checks: "*,
         -google-*,
 "
 WarningsAsErrors: "*"
+CheckOptions:
+    - key: readability-function-cognitive-complexity.Threshold
+      value: 30

@@ -118,7 +118,10 @@ public:
           "The starting node of a compute graph must be a root node.");
     }
 
-    // Populate leaves_ using DFS from the root to the leaves.
+    // Populate leaves using DFS from the root.
+    // While visiting the leaves, populate parameters_ with the leaves that
+    // require a gradient during the backward pass.
+    std::vector<std::shared_ptr<ComputeGraphData<T>>> leaves;
     std::vector<std::shared_ptr<ComputeGraphData<T>>> frontier;
     frontier.push_back(root_);
     while (!frontier.empty()) {
@@ -126,7 +129,10 @@ public:
       frontier.pop_back();
 
       if (data->is_leaf()) {
-        leaves_.push_back(data);
+        leaves.push_back(data);
+        if (data->requires_backward()) {
+          parameters_.push_back(data);
+        }
       } else {
         const auto &operands = data->creator()->operands();
         frontier.insert(frontier.begin(), operands.begin(), operands.end());
@@ -135,7 +141,7 @@ public:
 
     // Populate requires_backward_ using DFS from each of the leaves to the
     // root. At the same time, check that there is exactly one root node.
-    for (const auto &leaf : leaves_) {
+    for (const auto &leaf : leaves) {
       std::vector<std::shared_ptr<ComputeGraphData<T>>> frontier;
       frontier.push_back(leaf);
 
@@ -227,12 +233,13 @@ public:
     return root_;
   }
 
-  // Leaves of the graph.
+  // Parameters of the graph.
   //
-  // Leaves are data nodes that are the inputs to the forward pass.
-  [[nodiscard]] auto leaves() const
+  // Parameters are data nodes that are inputs to the forward pass and require
+  // a gradient during the backward pass.
+  [[nodiscard]] auto parameters() const
       -> std::vector<std::shared_ptr<ComputeGraphData<T>>> {
-    return leaves_;
+    return parameters_;
   }
 
   // Returns whether the given data node is required during the backward pass.
@@ -286,8 +293,8 @@ private:
   // Contains the data nodes that are required during the backward pass.
   std::unordered_set<std::shared_ptr<ComputeGraphData<T>>> requires_backward_;
 
-  // Contains the leaves of the compute graph.
-  std::vector<std::shared_ptr<ComputeGraphData<T>>> leaves_;
+  // Contains the parameters of the compute graph.
+  std::vector<std::shared_ptr<ComputeGraphData<T>>> parameters_;
 };
 
 // ComputeGraphOperation represents an operation in the compute graph.

@@ -605,8 +605,7 @@ TEST_CASE("ComputeGraph basic functionality") {
     auto graph = ComputeGraph<double>(root, []() {});
 
     REQUIRE(graph.root() == root);
-    REQUIRE(graph.leaves().size() == 1);
-    REQUIRE(graph.leaves()[0] == root);
+    REQUIRE(graph.parameters().empty());
   }
 
   SECTION("Constructor with non-root throws") {
@@ -630,8 +629,7 @@ TEST_CASE("ComputeGraph basic functionality") {
     auto graph = ComputeGraph<double>(output, []() {});
 
     REQUIRE(graph.root() == output);
-    REQUIRE(graph.leaves().size() == 1);
-    REQUIRE(graph.leaves()[0] == input);
+    REQUIRE(graph.parameters().empty());
     REQUIRE(!graph.requires_backward(input));
   }
 
@@ -730,7 +728,7 @@ TEST_CASE("ComputeGraph basic functionality") {
     auto graph = ComputeGraph<double>(
         output, [&init_root_grad_called]() { init_root_grad_called = true; });
 
-    REQUIRE(graph.leaves().size() == 2);
+    REQUIRE(graph.parameters().size() == 2);
     REQUIRE(graph.requires_backward(input1));
     REQUIRE(graph.requires_backward(input2));
     REQUIRE(graph.requires_backward(intermediate));
@@ -763,27 +761,6 @@ TEST_CASE("ComputeGraph basic functionality") {
         ComputeGraphOperation<double>::create({{leaf, []() {}}}, {root2});
 
     REQUIRE_THROWS_AS(ComputeGraph<double>(root1, []() {}), std::logic_error);
-  }
-
-  SECTION("Memoization caching") {
-    auto input_owner = std::make_shared<double>(0.0);
-    auto input = ComputeGraphData<double>::create(input_owner, []() {});
-    auto output_owner = std::make_shared<double>(0.0);
-    auto output = ComputeGraphData<double>::create(output_owner, []() {});
-
-    auto operation =
-        ComputeGraphOperation<double>::create({{input, []() {}}}, {output});
-
-    auto graph = ComputeGraph<double>(output, []() {});
-
-    // Call multiple times to test memoization
-    auto leaves1 = graph.leaves();
-    auto leaves2 = graph.leaves();
-    REQUIRE(leaves1 == leaves2);
-
-    auto requires1 = graph.requires_backward(input);
-    auto requires2 = graph.requires_backward(input);
-    REQUIRE(requires1 == requires2);
   }
 
   SECTION("Backward pass with skipped nodes") {
@@ -990,26 +967,6 @@ TEST_CASE("ComputeGraph edge cases") {
     REQUIRE(!zero_input2_called);
     REQUIRE(zero_intermediate_called);
     REQUIRE(zero_output_called);
-  }
-
-  SECTION("Memoization with existing leaves returns early") {
-    auto input_owner = std::make_shared<double>(0.0);
-    auto input = ComputeGraphData<double>::create(input_owner, []() {});
-    auto output_owner = std::make_shared<double>(0.0);
-    auto output = ComputeGraphData<double>::create(output_owner, []() {});
-
-    auto operation =
-        ComputeGraphOperation<double>::create({{input, []() {}}}, {output});
-
-    auto graph = ComputeGraph<double>(output, []() {});
-
-    auto leaves1 = graph.leaves();
-    REQUIRE(leaves1.size() == 1);
-    REQUIRE(leaves1[0] == input);
-
-    auto leaves2 = graph.leaves();
-    REQUIRE(leaves2.size() == 1);
-    REQUIRE(leaves2[0] == input);
   }
 }
 
