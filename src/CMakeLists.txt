@@ -1,6 +1,5 @@
 add_library(nanonet_lib
   shape.cpp
-  compute_graph.cpp
 )
 
 target_include_directories(nanonet_lib

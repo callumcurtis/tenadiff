@@ -1,20 +1,31 @@
 #include <catch2/catch_all.hpp>
 
+#include <memory>
+
 #include "compute_graph.hpp"
 
-TEST_CASE("ComputeGraphData basic functionality") {
+TEST_CASE("ComputeGraphData<double> basic functionality") {
+
+  SECTION("create with null data throws") {
+    REQUIRE_THROWS_AS(ComputeGraphData<double>::create(nullptr, []() {}),
+                      std::invalid_argument);
+  }
+
   SECTION("Default state") {
-    auto data = ComputeGraphData::create();
+    auto data_owner = std::make_shared<double>(0.0);
+    auto data = ComputeGraphData<double>::create(data_owner, []() {});
 
     REQUIRE(data->is_leaf());
     REQUIRE(data->is_root());
     REQUIRE(data->usages().empty());
     REQUIRE(!data->creator());
     REQUIRE(!data->requires_backward());
+    REQUIRE(data->data() == data_owner);
   }
 
   SECTION("set_requires_backward on leaf") {
-    auto data = ComputeGraphData::create();
+    auto data_owner = std::make_shared<double>(0.0);
+    auto data = ComputeGraphData<double>::create(data_owner, []() {});
 
     data->set_requires_backward(true);
     REQUIRE(data->requires_backward());
@@ -24,46 +35,53 @@ TEST_CASE("ComputeGraphData basic functionality") {
   }
 
   SECTION("set_requires_backward on non-leaf throws") {
-    auto data = ComputeGraphData::create();
-    auto operation = ComputeGraphOperation::create({}, {data});
+    auto data_owner = std::make_shared<double>(0.0);
+    auto data = ComputeGraphData<double>::create(data_owner, []() {});
+    auto operation = ComputeGraphOperation<double>::create({}, {data});
 
     REQUIRE_THROWS_AS(data->set_requires_backward(true), std::logic_error);
   }
 
   SECTION("requires_backward on non-leaf throws") {
-    auto data = ComputeGraphData::create();
-    auto operation = ComputeGraphOperation::create({}, {data});
+    auto data_owner = std::make_shared<double>(0.0);
+    auto data = ComputeGraphData<double>::create(data_owner, []() {});
+    auto operation = ComputeGraphOperation<double>::create({}, {data});
 
     REQUIRE_THROWS_AS(data->requires_backward(), std::logic_error);
   }
 
   SECTION("passing result to operation sets creator") {
-    auto data = ComputeGraphData::create();
-    auto operation = ComputeGraphOperation::create({}, {data});
+    auto data_owner = std::make_shared<double>(0.0);
+    auto data = ComputeGraphData<double>::create(data_owner, []() {});
+    auto operation = ComputeGraphOperation<double>::create({}, {data});
 
     REQUIRE(!data->is_leaf());
     REQUIRE(data->creator() == operation);
   }
 
   SECTION("passing result to operation twice throws") {
-    auto data = ComputeGraphData::create();
-    auto operation1 = ComputeGraphOperation::create({}, {data});
-    auto operation2 = ComputeGraphOperation::create({}, {});
+    auto data_owner = std::make_shared<double>(0.0);
+    auto data = ComputeGraphData<double>::create(data_owner, []() {});
+    auto operation1 = ComputeGraphOperation<double>::create({}, {data});
+    auto operation2 = ComputeGraphOperation<double>::create({}, {});
 
     REQUIRE_THROWS_AS(data->result_of(operation2), std::logic_error);
   }
 
   SECTION("passing result to operation after set_requires_backward throws") {
-    auto data = ComputeGraphData::create();
+    auto data_owner = std::make_shared<double>(0.0);
+    auto data = ComputeGraphData<double>::create(data_owner, []() {});
     data->set_requires_backward(true);
 
-    REQUIRE_THROWS_AS(ComputeGraphOperation::create({}, {data}),
+    REQUIRE_THROWS_AS(ComputeGraphOperation<double>::create({}, {data}),
                       std::logic_error);
   }
 
   SECTION("passing operand to operation adds usage") {
-    auto data = ComputeGraphData::create();
-    auto operation = ComputeGraphOperation::create({{data, []() {}}}, {});
+    auto data_owner = std::make_shared<double>(0.0);
+    auto data = ComputeGraphData<double>::create(data_owner, []() {});
+    auto operation =
+        ComputeGraphOperation<double>::create({{data, []() {}}}, {});
 
     REQUIRE(data->usages().size() == 1);
     REQUIRE(data->usages()[0] == operation);
@@ -71,17 +89,464 @@ TEST_CASE("ComputeGraphData basic functionality") {
   }
 }
 
-TEST_CASE("ComputeGraphOperation basic functionality") {
+class Lifetime {
+public:
+  // Static member declarations.
+  static int creation_count;
+  static int destruction_count;
+
+  // Constructors and assignment operators.
+  Lifetime();
+  Lifetime(const Lifetime &other);
+  Lifetime(Lifetime &&other) noexcept;
+  Lifetime &operator=(const Lifetime &other) = default;
+  Lifetime &operator=(Lifetime &&other) noexcept = default;
+
+  // Destructor declaration.
+  ~Lifetime();
+
+  // Static helper function declaration.
+  static void reset_counts();
+
+  void set_data_node(std::shared_ptr<ComputeGraphData<Lifetime>> data_node);
+
+private:
+  std::shared_ptr<ComputeGraphData<Lifetime>> data_node_;
+};
+
+//
+// Static member variable definitions.
+// Memory is allocated for the static members here.
+//
+int Lifetime::creation_count = 0;
+int Lifetime::destruction_count = 0;
+
+//
+// Member function definitions.
+//
+Lifetime::Lifetime() { creation_count++; }
+
+Lifetime::Lifetime(const Lifetime &other) { creation_count++; }
+
+Lifetime::Lifetime(Lifetime &&other) noexcept { creation_count++; }
+
+Lifetime::~Lifetime() { destruction_count++; }
+
+void Lifetime::reset_counts() {
+  creation_count = 0;
+  destruction_count = 0;
+}
+
+void Lifetime::set_data_node(
+    std::shared_ptr<ComputeGraphData<Lifetime>> data_node) {
+  data_node_ = data_node;
+}
+
+class LifetimeFixture {
+public:
+  LifetimeFixture() { Lifetime::reset_counts(); }
+
+  ~LifetimeFixture() {
+    REQUIRE(Lifetime::creation_count == Lifetime::destruction_count);
+  }
+};
+
+TEST_CASE("lifetimes") {
+
+  SECTION("single data") {
+    auto tracked_type_fixture = LifetimeFixture();
+
+    {
+      auto data_owner = std::make_shared<Lifetime>();
+      auto data = ComputeGraphData<Lifetime>::create(data_owner, []() {});
+      data_owner->set_data_node(data);
+
+      REQUIRE(Lifetime::creation_count == 1);
+      REQUIRE(Lifetime::destruction_count == 0);
+    }
+
+    REQUIRE(Lifetime::creation_count == 1);
+    REQUIRE(Lifetime::destruction_count == 1);
+  }
+
+  SECTION("two data, keeping reference to input") {
+    auto tracked_type_fixture = LifetimeFixture();
+
+    {
+      auto input_owner = std::make_shared<Lifetime>();
+      auto input = ComputeGraphData<Lifetime>::create(input_owner, []() {});
+      input_owner->set_data_node(input);
+
+      {
+        auto output_owner = std::make_shared<Lifetime>();
+        auto output = ComputeGraphData<Lifetime>::create(output_owner, []() {});
+        output_owner->set_data_node(output);
+
+        auto operation = ComputeGraphOperation<Lifetime>::create(
+            {{input, []() {}}}, {output});
+
+        REQUIRE(Lifetime::creation_count == 2);
+        REQUIRE(Lifetime::destruction_count == 0);
+      }
+
+      REQUIRE(Lifetime::creation_count == 2);
+      // Should not destroy output because it is derived from the input
+      REQUIRE(Lifetime::destruction_count == 0);
+    }
+
+    REQUIRE(Lifetime::creation_count == 2);
+    REQUIRE(Lifetime::destruction_count == 2);
+  }
+
+  SECTION("two data, keeping reference to output") {
+    auto tracked_type_fixture = LifetimeFixture();
+
+    {
+      auto output_owner = std::make_shared<Lifetime>();
+      auto output = ComputeGraphData<Lifetime>::create(output_owner, []() {});
+      output_owner->set_data_node(output);
+
+      {
+        auto input_owner = std::make_shared<Lifetime>();
+        auto input = ComputeGraphData<Lifetime>::create(input_owner, []() {});
+        input_owner->set_data_node(input);
+
+        auto operation = ComputeGraphOperation<Lifetime>::create(
+            {{input, []() {}}}, {output});
+
+        REQUIRE(Lifetime::creation_count == 2);
+        REQUIRE(Lifetime::destruction_count == 0);
+      }
+
+      REQUIRE(Lifetime::creation_count == 2);
+      // The input should be destroyed because it has fallen out of scope
+      // and it is not derived from the output
+      REQUIRE(Lifetime::destruction_count == 1);
+    }
+
+    REQUIRE(Lifetime::creation_count == 2);
+    REQUIRE(Lifetime::destruction_count == 2);
+  }
+
+  SECTION(
+      "four data, two input and two output, keeping reference to one input") {
+    auto tracked_type_fixture = LifetimeFixture();
+
+    {
+      auto input1_owner = std::make_shared<Lifetime>();
+      auto input1 = ComputeGraphData<Lifetime>::create(input1_owner, []() {});
+      input1_owner->set_data_node(input1);
+
+      {
+        auto input2_owner = std::make_shared<Lifetime>();
+        auto input2 = ComputeGraphData<Lifetime>::create(input2_owner, []() {});
+        input2_owner->set_data_node(input2);
+
+        auto output1_owner = std::make_shared<Lifetime>();
+        auto output1 =
+            ComputeGraphData<Lifetime>::create(output1_owner, []() {});
+        output1_owner->set_data_node(output1);
+
+        auto output2_owner = std::make_shared<Lifetime>();
+        auto output2 =
+            ComputeGraphData<Lifetime>::create(output2_owner, []() {});
+        output2_owner->set_data_node(output2);
+
+        auto operation = ComputeGraphOperation<Lifetime>::create(
+            {{input1, []() {}}, {input2, []() {}}}, {output1, output2});
+
+        REQUIRE(Lifetime::creation_count == 4);
+        REQUIRE(Lifetime::destruction_count == 0);
+      }
+
+      REQUIRE(Lifetime::creation_count == 4);
+      // The second input is destroyed because it has fallen out of scope
+      // and is not derived from an object that is in scope
+      REQUIRE(Lifetime::destruction_count == 1);
+    }
+
+    REQUIRE(Lifetime::creation_count == 4);
+    REQUIRE(Lifetime::destruction_count == 4);
+  }
+
+  SECTION(
+      "four data, two input and two output, keeping reference to one output") {
+    auto tracked_type_fixture = LifetimeFixture();
+
+    {
+      auto output1_owner = std::make_shared<Lifetime>();
+      auto output1 = ComputeGraphData<Lifetime>::create(output1_owner, []() {});
+      output1_owner->set_data_node(output1);
+
+      {
+        auto input1_owner = std::make_shared<Lifetime>();
+        auto input1 = ComputeGraphData<Lifetime>::create(input1_owner, []() {});
+        input1_owner->set_data_node(input1);
+
+        auto input2_owner = std::make_shared<Lifetime>();
+        auto input2 = ComputeGraphData<Lifetime>::create(input2_owner, []() {});
+        input2_owner->set_data_node(input2);
+
+        auto output2_owner = std::make_shared<Lifetime>();
+        auto output2 =
+            ComputeGraphData<Lifetime>::create(output2_owner, []() {});
+        output2_owner->set_data_node(output2);
+
+        auto operation = ComputeGraphOperation<Lifetime>::create(
+            {{input1, []() {}}, {input2, []() {}}}, {output1, output2});
+
+        REQUIRE(Lifetime::creation_count == 4);
+        REQUIRE(Lifetime::destruction_count == 0);
+      }
+
+      REQUIRE(Lifetime::creation_count == 4);
+      // All objects are destroyed except for output1
+      REQUIRE(Lifetime::destruction_count == 3);
+    }
+
+    REQUIRE(Lifetime::creation_count == 4);
+    REQUIRE(Lifetime::destruction_count == 4);
+  }
+
+  SECTION(
+      "four data, two input and two output, keeping reference to both inputs") {
+    auto tracked_type_fixture = LifetimeFixture();
+
+    {
+      auto input1_owner = std::make_shared<Lifetime>();
+      auto input1 = ComputeGraphData<Lifetime>::create(input1_owner, []() {});
+      input1_owner->set_data_node(input1);
+
+      auto input2_owner = std::make_shared<Lifetime>();
+      auto input2 = ComputeGraphData<Lifetime>::create(input2_owner, []() {});
+      input2_owner->set_data_node(input2);
+
+      {
+        auto output1_owner = std::make_shared<Lifetime>();
+        auto output1 =
+            ComputeGraphData<Lifetime>::create(output1_owner, []() {});
+        output1_owner->set_data_node(output1);
+
+        auto output2_owner = std::make_shared<Lifetime>();
+        auto output2 =
+            ComputeGraphData<Lifetime>::create(output2_owner, []() {});
+        output2_owner->set_data_node(output2);
+
+        auto operation = ComputeGraphOperation<Lifetime>::create(
+            {{input1, []() {}}, {input2, []() {}}}, {output1, output2});
+
+        REQUIRE(Lifetime::creation_count == 4);
+        REQUIRE(Lifetime::destruction_count == 0);
+      }
+
+      REQUIRE(Lifetime::creation_count == 4);
+      // No objects should be destroyed
+      REQUIRE(Lifetime::destruction_count == 0);
+    }
+
+    REQUIRE(Lifetime::creation_count == 4);
+    REQUIRE(Lifetime::destruction_count == 4);
+  }
+
+  SECTION("four data, two input and two output, different operations, keeping "
+          "reference to one input") {
+    auto tracked_type_fixture = LifetimeFixture();
+
+    {
+      auto input1_owner = std::make_shared<Lifetime>();
+      auto input1 = ComputeGraphData<Lifetime>::create(input1_owner, []() {});
+      input1_owner->set_data_node(input1);
+
+      {
+        auto output1_owner = std::make_shared<Lifetime>();
+        auto output1 =
+            ComputeGraphData<Lifetime>::create(output1_owner, []() {});
+        output1_owner->set_data_node(output1);
+
+        auto operation1 = ComputeGraphOperation<Lifetime>::create(
+            {{input1, []() {}}}, {output1});
+
+        auto input2_owner = std::make_shared<Lifetime>();
+        auto input2 = ComputeGraphData<Lifetime>::create(input2_owner, []() {});
+        input2_owner->set_data_node(input2);
+
+        auto output2_owner = std::make_shared<Lifetime>();
+        auto output2 =
+            ComputeGraphData<Lifetime>::create(output2_owner, []() {});
+        output2_owner->set_data_node(output2);
+
+        auto operation2 = ComputeGraphOperation<Lifetime>::create(
+            {{input2, []() {}}}, {output2});
+
+        REQUIRE(Lifetime::creation_count == 4);
+        REQUIRE(Lifetime::destruction_count == 0);
+      }
+
+      REQUIRE(Lifetime::creation_count == 4);
+      // Input2 and output2 should be destroyed
+      REQUIRE(Lifetime::destruction_count == 2);
+    }
+
+    REQUIRE(Lifetime::creation_count == 4);
+    REQUIRE(Lifetime::destruction_count == 4);
+  }
+
+  SECTION("five data, two input, one intermediate, two output, keeping "
+          "reference to intermediate") {
+    auto tracked_type_fixture = LifetimeFixture();
+
+    {
+      auto intermediate_owner = std::make_shared<Lifetime>();
+      auto intermediate =
+          ComputeGraphData<Lifetime>::create(intermediate_owner, []() {});
+      intermediate_owner->set_data_node(intermediate);
+
+      {
+        auto input1_owner = std::make_shared<Lifetime>();
+        auto input1 = ComputeGraphData<Lifetime>::create(input1_owner, []() {});
+        input1_owner->set_data_node(input1);
+
+        auto input2_owner = std::make_shared<Lifetime>();
+        auto input2 = ComputeGraphData<Lifetime>::create(input2_owner, []() {});
+        input2_owner->set_data_node(input2);
+
+        auto output1_owner = std::make_shared<Lifetime>();
+        auto output1 =
+            ComputeGraphData<Lifetime>::create(output1_owner, []() {});
+        output1_owner->set_data_node(output1);
+
+        auto output2_owner = std::make_shared<Lifetime>();
+        auto output2 =
+            ComputeGraphData<Lifetime>::create(output2_owner, []() {});
+        output2_owner->set_data_node(output2);
+
+        auto operation1 = ComputeGraphOperation<Lifetime>::create(
+            {{input1, []() {}}, {input2, []() {}}}, {intermediate});
+        auto operation2 = ComputeGraphOperation<Lifetime>::create(
+            {{intermediate, []() {}}}, {output1, output2});
+
+        REQUIRE(Lifetime::creation_count == 5);
+        REQUIRE(Lifetime::destruction_count == 0);
+      }
+
+      REQUIRE(Lifetime::creation_count == 5);
+      // The inputs should be destroyed
+      REQUIRE(Lifetime::destruction_count == 2);
+    }
+
+    REQUIRE(Lifetime::creation_count == 5);
+    REQUIRE(Lifetime::destruction_count == 5);
+  }
+
+  SECTION("five data, two input, one intermediate, two output, keeping "
+          "reference to one input") {
+    auto tracked_type_fixture = LifetimeFixture();
+
+    {
+      auto input1_owner = std::make_shared<Lifetime>();
+      auto input1 = ComputeGraphData<Lifetime>::create(input1_owner, []() {});
+      input1_owner->set_data_node(input1);
+
+      {
+        auto input2_owner = std::make_shared<Lifetime>();
+        auto input2 = ComputeGraphData<Lifetime>::create(input2_owner, []() {});
+        input2_owner->set_data_node(input2);
+
+        auto intermediate_owner = std::make_shared<Lifetime>();
+        auto intermediate =
+            ComputeGraphData<Lifetime>::create(intermediate_owner, []() {});
+        intermediate_owner->set_data_node(intermediate);
+
+        auto output1_owner = std::make_shared<Lifetime>();
+        auto output1 =
+            ComputeGraphData<Lifetime>::create(output1_owner, []() {});
+        output1_owner->set_data_node(output1);
+
+        auto output2_owner = std::make_shared<Lifetime>();
+        auto output2 =
+            ComputeGraphData<Lifetime>::create(output2_owner, []() {});
+        output2_owner->set_data_node(output2);
+
+        auto operation1 = ComputeGraphOperation<Lifetime>::create(
+            {{input1, []() {}}, {input2, []() {}}}, {intermediate});
+        auto operation2 = ComputeGraphOperation<Lifetime>::create(
+            {{intermediate, []() {}}}, {output1, output2});
+
+        REQUIRE(Lifetime::creation_count == 5);
+        REQUIRE(Lifetime::destruction_count == 0);
+      }
+
+      REQUIRE(Lifetime::creation_count == 5);
+      // Input2 should be destroyed
+      REQUIRE(Lifetime::destruction_count == 1);
+    }
+
+    REQUIRE(Lifetime::creation_count == 5);
+    REQUIRE(Lifetime::destruction_count == 5);
+  }
+
+  SECTION("five data, two input, one intermediate, two output, keeping "
+          "reference to one output") {
+    auto tracked_type_fixture = LifetimeFixture();
+
+    {
+      auto output2_owner = std::make_shared<Lifetime>();
+      auto output2 = ComputeGraphData<Lifetime>::create(output2_owner, []() {});
+      output2_owner->set_data_node(output2);
+
+      {
+        auto input1_owner = std::make_shared<Lifetime>();
+        auto input1 = ComputeGraphData<Lifetime>::create(input1_owner, []() {});
+        input1_owner->set_data_node(input1);
+
+        auto input2_owner = std::make_shared<Lifetime>();
+        auto input2 = ComputeGraphData<Lifetime>::create(input2_owner, []() {});
+        input2_owner->set_data_node(input2);
+
+        auto intermediate_owner = std::make_shared<Lifetime>();
+        auto intermediate =
+            ComputeGraphData<Lifetime>::create(intermediate_owner, []() {});
+        intermediate_owner->set_data_node(intermediate);
+
+        auto output1_owner = std::make_shared<Lifetime>();
+        auto output1 =
+            ComputeGraphData<Lifetime>::create(output1_owner, []() {});
+        output1_owner->set_data_node(output1);
+
+        auto operation1 = ComputeGraphOperation<Lifetime>::create(
+            {{input1, []() {}}, {input2, []() {}}}, {intermediate});
+        auto operation2 = ComputeGraphOperation<Lifetime>::create(
+            {{intermediate, []() {}}}, {output1, output2});
+
+        REQUIRE(Lifetime::creation_count == 5);
+        REQUIRE(Lifetime::destruction_count == 0);
+      }
+
+      REQUIRE(Lifetime::creation_count == 5);
+      // Everything except for output2 should be destroyed
+      REQUIRE(Lifetime::destruction_count == 4);
+    }
+
+    REQUIRE(Lifetime::creation_count == 5);
+    REQUIRE(Lifetime::destruction_count == 5);
+  }
+}
+
+TEST_CASE("ComputeGraphOperation<double> basic functionality") {
   SECTION("Constructor with operands and results") {
-    auto operand1 = ComputeGraphData::create();
-    auto operand2 = ComputeGraphData::create();
-    auto result1 = ComputeGraphData::create();
-    auto result2 = ComputeGraphData::create();
+    auto operand1_owner = std::make_shared<double>(0.0);
+    auto operand1 = ComputeGraphData<double>::create(operand1_owner, []() {});
+    auto operand2_owner = std::make_shared<double>(0.0);
+    auto operand2 = ComputeGraphData<double>::create(operand2_owner, []() {});
+    auto result1_owner = std::make_shared<double>(0.0);
+    auto result1 = ComputeGraphData<double>::create(result1_owner, []() {});
+    auto result2_owner = std::make_shared<double>(0.0);
+    auto result2 = ComputeGraphData<double>::create(result2_owner, []() {});
 
     bool handler1_called = false;
     bool handler2_called = false;
 
-    auto operation = ComputeGraphOperation::create(
+    auto operation = ComputeGraphOperation<double>::create(
         {{operand1, [&handler1_called]() { handler1_called = true; }},
          {operand2, [&handler2_called]() { handler2_called = true; }}},
         {result1, result2});
@@ -117,10 +582,16 @@ TEST_CASE("ComputeGraphOperation basic functionality") {
 
     operation->invoke_backward_into(operand2);
     REQUIRE(handler2_called);
+
+    // Test the owners
+    REQUIRE(operand1->data() == operand1_owner);
+    REQUIRE(operand2->data() == operand2_owner);
+    REQUIRE(result1->data() == result1_owner);
+    REQUIRE(result2->data() == result2_owner);
   }
 
   SECTION("Empty operation") {
-    auto operation = ComputeGraphOperation::create({}, {});
+    auto operation = ComputeGraphOperation<double>::create({}, {});
 
     REQUIRE(operation->operands().empty());
     REQUIRE(operation->results().empty());
@@ -129,8 +600,9 @@ TEST_CASE("ComputeGraphOperation basic functionality") {
 
 TEST_CASE("ComputeGraph basic functionality") {
   SECTION("Constructor with valid root") {
-    auto root = ComputeGraphData::create();
-    auto graph = ComputeGraph(root, []() {});
+    auto root_owner = std::make_shared<double>(0.0);
+    auto root = ComputeGraphData<double>::create(root_owner, []() {});
+    auto graph = ComputeGraph<double>(root, []() {});
 
     REQUIRE(graph.root() == root);
     REQUIRE(graph.leaves().size() == 1);
@@ -138,20 +610,24 @@ TEST_CASE("ComputeGraph basic functionality") {
   }
 
   SECTION("Constructor with non-root throws") {
-    auto data = ComputeGraphData::create();
-    auto operation = ComputeGraphOperation::create({{data, []() {}}}, {});
+    auto data_owner = std::make_shared<double>(0.0);
+    auto data = ComputeGraphData<double>::create(data_owner, []() {});
+    auto operation =
+        ComputeGraphOperation<double>::create({{data, []() {}}}, {});
 
-    REQUIRE_THROWS_AS(ComputeGraph(data, []() {}), std::logic_error);
+    REQUIRE_THROWS_AS(ComputeGraph<double>(data, []() {}), std::logic_error);
   }
 
   SECTION("Simple linear graph") {
-    auto input = ComputeGraphData::create();
-    auto output = ComputeGraphData::create();
+    auto input_owner = std::make_shared<double>(0.0);
+    auto input = ComputeGraphData<double>::create(input_owner, []() {});
+    auto output_owner = std::make_shared<double>(0.0);
+    auto output = ComputeGraphData<double>::create(output_owner, []() {});
 
     auto operation =
-        ComputeGraphOperation::create({{input, []() {}}}, {output});
+        ComputeGraphOperation<double>::create({{input, []() {}}}, {output});
 
-    auto graph = ComputeGraph(output, []() {});
+    auto graph = ComputeGraph<double>(output, []() {});
 
     REQUIRE(graph.root() == output);
     REQUIRE(graph.leaves().size() == 1);
@@ -160,48 +636,54 @@ TEST_CASE("ComputeGraph basic functionality") {
   }
 
   SECTION("Graph with backward requirements") {
-    auto input = ComputeGraphData::create();
-    auto output = ComputeGraphData::create();
+    auto input_owner = std::make_shared<double>(0.0);
+    auto input = ComputeGraphData<double>::create(input_owner, []() {});
+    auto output_owner = std::make_shared<double>(0.0);
+    auto output = ComputeGraphData<double>::create(output_owner, []() {});
 
     input->set_requires_backward(true);
 
     auto operation =
-        ComputeGraphOperation::create({{input, []() {}}}, {output});
+        ComputeGraphOperation<double>::create({{input, []() {}}}, {output});
 
-    auto graph = ComputeGraph(output, []() {});
+    auto graph = ComputeGraph<double>(output, []() {});
 
     REQUIRE(graph.requires_backward(input));
     REQUIRE(graph.requires_backward(output));
   }
 
   SECTION("Backward pass with no requirements throws") {
-    auto input = ComputeGraphData::create();
-    auto output = ComputeGraphData::create();
+    auto input_owner = std::make_shared<double>(0.0);
+    auto input = ComputeGraphData<double>::create(input_owner, []() {});
+    auto output_owner = std::make_shared<double>(0.0);
+    auto output = ComputeGraphData<double>::create(output_owner, []() {});
 
     auto operation =
-        ComputeGraphOperation::create({{input, []() {}}}, {output});
+        ComputeGraphOperation<double>::create({{input, []() {}}}, {output});
 
-    auto graph = ComputeGraph(output, []() {});
+    auto graph = ComputeGraph<double>(output, []() {});
 
     REQUIRE_THROWS_AS(graph.backward(), std::logic_error);
   }
 
   SECTION("Backward pass with requirements") {
     auto zero_input_called = false;
-    auto input = ComputeGraphData::create(
-        [&zero_input_called]() { zero_input_called = true; });
+    auto input_owner = std::make_shared<double>(0.0);
+    auto input = ComputeGraphData<double>::create(
+        input_owner, [&zero_input_called]() { zero_input_called = true; });
     auto zero_output_called = false;
-    auto output = ComputeGraphData::create(
-        [&zero_output_called]() { zero_output_called = true; });
+    auto output_owner = std::make_shared<double>(0.0);
+    auto output = ComputeGraphData<double>::create(
+        output_owner, [&zero_output_called]() { zero_output_called = true; });
 
     input->set_requires_backward(true);
 
     bool backward_called = false;
-    auto operation = ComputeGraphOperation::create(
+    auto operation = ComputeGraphOperation<double>::create(
         {{input, [&backward_called]() { backward_called = true; }}}, {output});
 
     bool init_root_grad_called = false;
-    auto graph = ComputeGraph(
+    auto graph = ComputeGraph<double>(
         output, [&init_root_grad_called]() { init_root_grad_called = true; });
 
     REQUIRE_NOTHROW(graph.backward());
@@ -213,17 +695,22 @@ TEST_CASE("ComputeGraph basic functionality") {
 
   SECTION("Complex graph with multiple operations") {
     auto zero_input1_called = false;
-    auto input1 = ComputeGraphData::create(
-        [&zero_input1_called]() { zero_input1_called = true; });
+    auto input1_owner = std::make_shared<double>(0.0);
+    auto input1 = ComputeGraphData<double>::create(
+        input1_owner, [&zero_input1_called]() { zero_input1_called = true; });
     auto zero_input2_called = false;
-    auto input2 = ComputeGraphData::create(
-        [&zero_input2_called]() { zero_input2_called = true; });
+    auto input2_owner = std::make_shared<double>(0.0);
+    auto input2 = ComputeGraphData<double>::create(
+        input2_owner, [&zero_input2_called]() { zero_input2_called = true; });
     auto zero_intermediate_called = false;
-    auto intermediate = ComputeGraphData::create(
+    auto intermediate_owner = std::make_shared<double>(0.0);
+    auto intermediate = ComputeGraphData<double>::create(
+        intermediate_owner,
         [&zero_intermediate_called]() { zero_intermediate_called = true; });
     auto zero_output_called = false;
-    auto output = ComputeGraphData::create(
-        [&zero_output_called]() { zero_output_called = true; });
+    auto output_owner = std::make_shared<double>(0.0);
+    auto output = ComputeGraphData<double>::create(
+        output_owner, [&zero_output_called]() { zero_output_called = true; });
 
     input1->set_requires_backward(true);
     input2->set_requires_backward(true);
@@ -231,16 +718,16 @@ TEST_CASE("ComputeGraph basic functionality") {
     bool op1_called = false;
     bool op2_called = false;
 
-    auto operation1 = ComputeGraphOperation::create(
+    auto operation1 = ComputeGraphOperation<double>::create(
         {{input1, [&op1_called]() { op1_called = true; }},
          {input2, [&op2_called]() { op2_called = true; }}},
         {intermediate});
 
-    auto operation2 =
-        ComputeGraphOperation::create({{intermediate, []() {}}}, {output});
+    auto operation2 = ComputeGraphOperation<double>::create(
+        {{intermediate, []() {}}}, {output});
 
     bool init_root_grad_called = false;
-    auto graph = ComputeGraph(
+    auto graph = ComputeGraph<double>(
         output, [&init_root_grad_called]() { init_root_grad_called = true; });
 
     REQUIRE(graph.leaves().size() == 2);
@@ -260,27 +747,34 @@ TEST_CASE("ComputeGraph basic functionality") {
   }
 
   SECTION("Multiple root nodes error") {
-    auto root1 = ComputeGraphData::create();
-    auto root2 = ComputeGraphData::create();
-    auto leaf = ComputeGraphData::create();
+    auto root1_owner = std::make_shared<double>(0.0);
+    auto root1 = ComputeGraphData<double>::create(root1_owner, []() {});
+    auto root2_owner = std::make_shared<double>(0.0);
+    auto root2 = ComputeGraphData<double>::create(root2_owner, []() {});
+    auto leaf_owner = std::make_shared<double>(0.0);
+    auto leaf = ComputeGraphData<double>::create(leaf_owner, []() {});
 
     leaf->set_requires_backward(true);
 
-    auto operation1 = ComputeGraphOperation::create({{leaf, []() {}}}, {root1});
+    auto operation1 =
+        ComputeGraphOperation<double>::create({{leaf, []() {}}}, {root1});
 
-    auto operation2 = ComputeGraphOperation::create({{leaf, []() {}}}, {root2});
+    auto operation2 =
+        ComputeGraphOperation<double>::create({{leaf, []() {}}}, {root2});
 
-    REQUIRE_THROWS_AS(ComputeGraph(root1, []() {}), std::logic_error);
+    REQUIRE_THROWS_AS(ComputeGraph<double>(root1, []() {}), std::logic_error);
   }
 
   SECTION("Memoization caching") {
-    auto input = ComputeGraphData::create();
-    auto output = ComputeGraphData::create();
+    auto input_owner = std::make_shared<double>(0.0);
+    auto input = ComputeGraphData<double>::create(input_owner, []() {});
+    auto output_owner = std::make_shared<double>(0.0);
+    auto output = ComputeGraphData<double>::create(output_owner, []() {});
 
     auto operation =
-        ComputeGraphOperation::create({{input, []() {}}}, {output});
+        ComputeGraphOperation<double>::create({{input, []() {}}}, {output});
 
-    auto graph = ComputeGraph(output, []() {});
+    auto graph = ComputeGraph<double>(output, []() {});
 
     // Call multiple times to test memoization
     auto leaves1 = graph.leaves();
@@ -294,14 +788,17 @@ TEST_CASE("ComputeGraph basic functionality") {
 
   SECTION("Backward pass with skipped nodes") {
     auto zero_input1_called = false;
-    auto input1 = ComputeGraphData::create(
-        [&zero_input1_called]() { zero_input1_called = true; });
+    auto input1_owner = std::make_shared<double>(0.0);
+    auto input1 = ComputeGraphData<double>::create(
+        input1_owner, [&zero_input1_called]() { zero_input1_called = true; });
     auto zero_input2_called = false;
-    auto input2 = ComputeGraphData::create(
-        [&zero_input2_called]() { zero_input2_called = true; });
+    auto input2_owner = std::make_shared<double>(0.0);
+    auto input2 = ComputeGraphData<double>::create(
+        input2_owner, [&zero_input2_called]() { zero_input2_called = true; });
     auto zero_output_called = false;
-    auto output = ComputeGraphData::create(
-        [&zero_output_called]() { zero_output_called = true; });
+    auto output_owner = std::make_shared<double>(0.0);
+    auto output = ComputeGraphData<double>::create(
+        output_owner, [&zero_output_called]() { zero_output_called = true; });
 
     input1->set_requires_backward(true);
     // input2 does not require backward
@@ -309,13 +806,13 @@ TEST_CASE("ComputeGraph basic functionality") {
     bool op1_called = false;
     bool op2_called = false;
 
-    auto operation = ComputeGraphOperation::create(
+    auto operation = ComputeGraphOperation<double>::create(
         {{input1, [&op1_called]() { op1_called = true; }},
          {input2, [&op2_called]() { op2_called = true; }}},
         {output});
 
     bool init_root_grad_called = false;
-    auto graph = ComputeGraph(
+    auto graph = ComputeGraph<double>(
         output, [&init_root_grad_called]() { init_root_grad_called = true; });
 
     REQUIRE_NOTHROW(graph.backward());
@@ -332,71 +829,82 @@ TEST_CASE("ComputeGraph basic functionality") {
 
 TEST_CASE("ComputeGraph null input handling") {
   SECTION("Constructor with null root throws") {
-    REQUIRE_THROWS_AS(ComputeGraph(nullptr, []() {}), std::invalid_argument);
+    REQUIRE_THROWS_AS(ComputeGraph<double>(nullptr, []() {}),
+                      std::invalid_argument);
   }
 
   SECTION("requires_backward with null data throws") {
-    auto root = ComputeGraphData::create();
-    auto graph = ComputeGraph(root, []() {});
+    auto root_owner = std::make_shared<double>(0.0);
+    auto root = ComputeGraphData<double>::create(root_owner, []() {});
+    auto graph = ComputeGraph<double>(root, []() {});
 
     REQUIRE_THROWS_AS(graph.requires_backward(nullptr), std::invalid_argument);
   }
 
   SECTION("Constructor with null init_root_derivative throws") {
-    auto root = ComputeGraphData::create();
-    REQUIRE_THROWS_AS(ComputeGraph(root, nullptr), std::invalid_argument);
+    auto root_owner = std::make_shared<double>(0.0);
+    auto root = ComputeGraphData<double>::create(root_owner, []() {});
+    REQUIRE_THROWS_AS(ComputeGraph<double>(root, nullptr),
+                      std::invalid_argument);
   }
 
   SECTION("Backward pass with root as leaf returns early") {
     auto zero_root_called = false;
-    auto root = ComputeGraphData::create(
-        [&zero_root_called]() { zero_root_called = true; });
+    auto root_owner = std::make_shared<double>(0.0);
+    auto root = ComputeGraphData<double>::create(
+        root_owner, [&zero_root_called]() { zero_root_called = true; });
     root->set_requires_backward(true);
-    auto graph = ComputeGraph(root, []() {});
+    auto graph = ComputeGraph<double>(root, []() {});
 
     REQUIRE_NOTHROW(graph.backward());
     REQUIRE(!zero_root_called);
   }
 }
 
-TEST_CASE("ComputeGraphOperation null input handling") {
+TEST_CASE("ComputeGraphOperation<double> null input handling") {
   SECTION("Constructor with null operand throws") {
-    auto result = ComputeGraphData::create();
+    auto result_owner = std::make_shared<double>(0.0);
+    auto result = ComputeGraphData<double>::create(result_owner, []() {});
 
     REQUIRE_THROWS_AS(
-        ComputeGraphOperation::create({{nullptr, []() {}}}, {result}),
+        ComputeGraphOperation<double>::create({{nullptr, []() {}}}, {result}),
         std::invalid_argument);
   }
 
   SECTION("Constructor with null result throws") {
-    auto operand = ComputeGraphData::create();
+    auto operand_owner = std::make_shared<double>(0.0);
+    auto operand = ComputeGraphData<double>::create(operand_owner, []() {});
 
     REQUIRE_THROWS_AS(
-        ComputeGraphOperation::create({{operand, []() {}}}, {nullptr}),
+        ComputeGraphOperation<double>::create({{operand, []() {}}}, {nullptr}),
         std::invalid_argument);
   }
 
   SECTION("invoke_backward_into with null operand throws") {
-    auto operand = ComputeGraphData::create();
-    auto result = ComputeGraphData::create();
+    auto operand_owner = std::make_shared<double>(0.0);
+    auto operand = ComputeGraphData<double>::create(operand_owner, []() {});
+    auto result_owner = std::make_shared<double>(0.0);
+    auto result = ComputeGraphData<double>::create(result_owner, []() {});
 
     auto operation =
-        ComputeGraphOperation::create({{operand, []() {}}}, {result});
+        ComputeGraphOperation<double>::create({{operand, []() {}}}, {result});
 
     REQUIRE_THROWS_AS(operation->invoke_backward_into(nullptr),
                       std::invalid_argument);
   }
 }
 
-TEST_CASE("ComputeGraphData null input handling") {
+TEST_CASE("ComputeGraphData<double> null input handling") {
   SECTION("operand_of with null operation throws") {
-    auto data = ComputeGraphData::create();
+    auto data_owner = std::make_shared<double>(0.0);
+    auto data = ComputeGraphData<double>::create(data_owner, []() {});
 
     REQUIRE_THROWS_AS(data->operand_of(nullptr), std::invalid_argument);
   }
 
   SECTION("result_of with null operation throws") {
-    auto data = ComputeGraphData::create();
+    auto data_owner = std::make_shared<double>(0.0);
+    auto data = ComputeGraphData<double>::create(data_owner, []() {});
 
     REQUIRE_THROWS_AS(data->result_of(nullptr), std::invalid_argument);
   }
@@ -404,44 +912,57 @@ TEST_CASE("ComputeGraphData null input handling") {
 
 TEST_CASE("ComputeGraph edge cases") {
   SECTION("Complex graph with multiple roots error") {
-    auto input1 = ComputeGraphData::create();
-    auto input2 = ComputeGraphData::create();
-    auto intermediate1 = ComputeGraphData::create();
-    auto intermediate2 = ComputeGraphData::create();
-    auto output1 = ComputeGraphData::create();
-    auto output2 = ComputeGraphData::create();
+    auto input1_owner = std::make_shared<double>(0.0);
+    auto input1 = ComputeGraphData<double>::create(input1_owner, []() {});
+    auto input2_owner = std::make_shared<double>(0.0);
+    auto input2 = ComputeGraphData<double>::create(input2_owner, []() {});
+    auto intermediate1_owner = std::make_shared<double>(0.0);
+    auto intermediate1 =
+        ComputeGraphData<double>::create(intermediate1_owner, []() {});
+    auto intermediate2_owner = std::make_shared<double>(0.0);
+    auto intermediate2 =
+        ComputeGraphData<double>::create(intermediate2_owner, []() {});
+    auto output1_owner = std::make_shared<double>(0.0);
+    auto output1 = ComputeGraphData<double>::create(output1_owner, []() {});
+    auto output2_owner = std::make_shared<double>(0.0);
+    auto output2 = ComputeGraphData<double>::create(output2_owner, []() {});
 
     input1->set_requires_backward(true);
     input2->set_requires_backward(true);
 
-    auto operation1 =
-        ComputeGraphOperation::create({{input1, []() {}}}, {intermediate1});
+    auto operation1 = ComputeGraphOperation<double>::create({{input1, []() {}}},
+                                                            {intermediate1});
 
-    auto operation2 =
-        ComputeGraphOperation::create({{intermediate1, []() {}}}, {output1});
+    auto operation2 = ComputeGraphOperation<double>::create(
+        {{intermediate1, []() {}}}, {output1});
 
-    auto operation3 =
-        ComputeGraphOperation::create({{input2, []() {}}}, {intermediate2});
+    auto operation3 = ComputeGraphOperation<double>::create({{input2, []() {}}},
+                                                            {intermediate2});
 
-    auto operation4 = ComputeGraphOperation::create(
+    auto operation4 = ComputeGraphOperation<double>::create(
         {{intermediate1, []() {}}, {intermediate2, []() {}}}, {output2});
 
-    REQUIRE_THROWS_AS(ComputeGraph(output1, []() {}), std::logic_error);
+    REQUIRE_THROWS_AS(ComputeGraph<double>(output1, []() {}), std::logic_error);
   }
 
   SECTION("Graph with in-degree tracking in backward pass") {
     auto zero_input1_called = false;
-    auto input1 = ComputeGraphData::create(
-        [&zero_input1_called]() { zero_input1_called = true; });
+    auto input1_owner = std::make_shared<double>(0.0);
+    auto input1 = ComputeGraphData<double>::create(
+        input1_owner, [&zero_input1_called]() { zero_input1_called = true; });
     auto zero_input2_called = false;
-    auto input2 = ComputeGraphData::create(
-        [&zero_input2_called]() { zero_input2_called = true; });
+    auto input2_owner = std::make_shared<double>(0.0);
+    auto input2 = ComputeGraphData<double>::create(
+        input2_owner, [&zero_input2_called]() { zero_input2_called = true; });
     auto zero_intermediate_called = false;
-    auto intermediate = ComputeGraphData::create(
+    auto intermediate_owner = std::make_shared<double>(0.0);
+    auto intermediate = ComputeGraphData<double>::create(
+        intermediate_owner,
         [&zero_intermediate_called]() { zero_intermediate_called = true; });
     auto zero_output_called = false;
-    auto output = ComputeGraphData::create(
-        [&zero_output_called]() { zero_output_called = true; });
+    auto output_owner = std::make_shared<double>(0.0);
+    auto output = ComputeGraphData<double>::create(
+        output_owner, [&zero_output_called]() { zero_output_called = true; });
 
     input1->set_requires_backward(true);
     input2->set_requires_backward(true);
@@ -449,16 +970,16 @@ TEST_CASE("ComputeGraph edge cases") {
     bool op1_called = false;
     bool op2_called = false;
 
-    auto operation1 = ComputeGraphOperation::create(
+    auto operation1 = ComputeGraphOperation<double>::create(
         {{input1, [&op1_called]() { op1_called = true; }},
          {input2, [&op2_called]() { op2_called = true; }}},
         {intermediate});
 
-    auto operation2 =
-        ComputeGraphOperation::create({{intermediate, []() {}}}, {output});
+    auto operation2 = ComputeGraphOperation<double>::create(
+        {{intermediate, []() {}}}, {output});
 
     bool init_root_grad_called = false;
-    auto graph = ComputeGraph(
+    auto graph = ComputeGraph<double>(
         output, [&init_root_grad_called]() { init_root_grad_called = true; });
 
     REQUIRE_NOTHROW(graph.backward());
@@ -472,13 +993,15 @@ TEST_CASE("ComputeGraph edge cases") {
   }
 
   SECTION("Memoization with existing leaves returns early") {
-    auto input = ComputeGraphData::create();
-    auto output = ComputeGraphData::create();
+    auto input_owner = std::make_shared<double>(0.0);
+    auto input = ComputeGraphData<double>::create(input_owner, []() {});
+    auto output_owner = std::make_shared<double>(0.0);
+    auto output = ComputeGraphData<double>::create(output_owner, []() {});
 
     auto operation =
-        ComputeGraphOperation::create({{input, []() {}}}, {output});
+        ComputeGraphOperation<double>::create({{input, []() {}}}, {output});
 
-    auto graph = ComputeGraph(output, []() {});
+    auto graph = ComputeGraph<double>(output, []() {});
 
     auto leaves1 = graph.leaves();
     REQUIRE(leaves1.size() == 1);
@@ -516,68 +1039,78 @@ TEST_CASE("ComputeGraph only calls required handlers during backward pass on "
   //                                 d41
 
   auto zero_d11_called = false;
-  auto d11 = ComputeGraphData::create(
-      [&zero_d11_called]() { zero_d11_called = true; });
+  auto d11_owner = std::make_shared<double>(0.0);
+  auto d11 = ComputeGraphData<double>::create(
+      d11_owner, [&zero_d11_called]() { zero_d11_called = true; });
   bool d11_called = false;
   auto zero_d12_called = false;
-  auto d12 = ComputeGraphData::create(
-      [&zero_d12_called]() { zero_d12_called = true; });
+  auto d12_owner = std::make_shared<double>(0.0);
+  auto d12 = ComputeGraphData<double>::create(
+      d12_owner, [&zero_d12_called]() { zero_d12_called = true; });
   bool d12_called = false;
   auto zero_d13_called = false;
-  auto d13 = ComputeGraphData::create(
-      [&zero_d13_called]() { zero_d13_called = true; });
+  auto d13_owner = std::make_shared<double>(0.0);
+  auto d13 = ComputeGraphData<double>::create(
+      d13_owner, [&zero_d13_called]() { zero_d13_called = true; });
   bool d13_called = false;
   auto zero_d14_called = false;
-  auto d14 = ComputeGraphData::create(
-      [&zero_d14_called]() { zero_d14_called = true; });
+  auto d14_owner = std::make_shared<double>(0.0);
+  auto d14 = ComputeGraphData<double>::create(
+      d14_owner, [&zero_d14_called]() { zero_d14_called = true; });
   bool d14_called = false;
   auto zero_d15_called = false;
-  auto d15 = ComputeGraphData::create(
-      [&zero_d15_called]() { zero_d15_called = true; });
+  auto d15_owner = std::make_shared<double>(0.0);
+  auto d15 = ComputeGraphData<double>::create(
+      d15_owner, [&zero_d15_called]() { zero_d15_called = true; });
   bool d15_called = false;
   auto zero_d16_called = false;
-  auto d16 = ComputeGraphData::create(
-      [&zero_d16_called]() { zero_d16_called = true; });
+  auto d16_owner = std::make_shared<double>(0.0);
+  auto d16 = ComputeGraphData<double>::create(
+      d16_owner, [&zero_d16_called]() { zero_d16_called = true; });
   bool d16_called = false;
 
   auto zero_d21_called = false;
-  auto d21 = ComputeGraphData::create(
-      [&zero_d21_called]() { zero_d21_called = true; });
+  auto d21_owner = std::make_shared<double>(0.0);
+  auto d21 = ComputeGraphData<double>::create(
+      d21_owner, [&zero_d21_called]() { zero_d21_called = true; });
   bool d21_called = false;
   auto zero_d22_called = false;
-  auto d22 = ComputeGraphData::create(
-      [&zero_d22_called]() { zero_d22_called = true; });
+  auto d22_owner = std::make_shared<double>(0.0);
+  auto d22 = ComputeGraphData<double>::create(
+      d22_owner, [&zero_d22_called]() { zero_d22_called = true; });
   bool d22_called = false;
 
   auto zero_d31_called = false;
-  auto d31 = ComputeGraphData::create(
-      [&zero_d31_called]() { zero_d31_called = true; });
+  auto d31_owner = std::make_shared<double>(0.0);
+  auto d31 = ComputeGraphData<double>::create(
+      d31_owner, [&zero_d31_called]() { zero_d31_called = true; });
   bool d31_called = false;
 
   auto zero_d41_called = false;
-  auto d41 = ComputeGraphData::create(
-      [&zero_d41_called]() { zero_d41_called = true; });
+  auto d41_owner = std::make_shared<double>(0.0);
+  auto d41 = ComputeGraphData<double>::create(
+      d41_owner, [&zero_d41_called]() { zero_d41_called = true; });
   bool d41_called = false;
 
-  auto o11 = ComputeGraphOperation::create(
+  auto o11 = ComputeGraphOperation<double>::create(
       {{d11, [&d11_called]() { d11_called = true; }},
        {d12, [&d12_called]() { d12_called = true; }},
        {d13, [&d13_called]() { d13_called = true; }}},
       {d21});
 
-  auto o12 = ComputeGraphOperation::create(
+  auto o12 = ComputeGraphOperation<double>::create(
       {{d15, [&d15_called]() { d15_called = true; }},
        {d16, [&d16_called]() { d16_called = true; }}},
       {d22});
 
-  auto o21 = ComputeGraphOperation::create(
+  auto o21 = ComputeGraphOperation<double>::create(
       {{d21, [&d21_called]() { d21_called = true; }},
        {d14, [&d14_called]() { d14_called = true; }}},
       {d31}
 
   );
 
-  auto o31 = ComputeGraphOperation::create(
+  auto o31 = ComputeGraphOperation<double>::create(
       {{d31, [&d31_called]() { d31_called = true; }},
        {d22, [&d22_called]() { d22_called = true; }}},
       {d41});
@@ -586,7 +1119,7 @@ TEST_CASE("ComputeGraph only calls required handlers during backward pass on "
   d12->set_requires_backward(true);
 
   bool init_root_grad_called = false;
-  auto graph = ComputeGraph(
+  auto graph = ComputeGraph<double>(
       d41, [&init_root_grad_called]() { init_root_grad_called = true; });
 
   REQUIRE(!init_root_grad_called);
@@ -629,14 +1162,17 @@ TEST_CASE("ComputeGraph only calls required handlers during backward pass on "
   REQUIRE(zero_d41_called);
 }
 
-TEST_CASE("ComputeGraphOperation with empty function as backward handler") {
-  auto data = ComputeGraphData::create();
-  auto operation = ComputeGraphOperation::create({{data, nullptr}}, {});
+TEST_CASE(
+    "ComputeGraphOperation<double> with empty function as backward handler") {
+  auto data_owner = std::make_shared<double>(0.0);
+  auto data = ComputeGraphData<double>::create(data_owner, []() {});
+  auto operation = ComputeGraphOperation<double>::create({{data, nullptr}}, {});
   REQUIRE_NOTHROW(operation->invoke_backward_into(data));
 }
 
-TEST_CASE("ComputeGraphData with empty function as zero grad handler") {
-  auto data = ComputeGraphData::create(nullptr);
+TEST_CASE("ComputeGraphData<double> with empty function as zero grad handler") {
+  auto data_owner = std::make_shared<double>(0.0);
+  auto data = ComputeGraphData<double>::create(data_owner, nullptr);
   REQUIRE_NOTHROW(data->zero_grad());
 }
 
@@ -665,58 +1201,68 @@ TEST_CASE("ComputeGraph reset") {
   //                                 d41
 
   bool d11_zero_grad_called = false;
-  auto d11 = ComputeGraphData::create(
-      [&d11_zero_grad_called]() { d11_zero_grad_called = true; });
+  auto d11_owner = std::make_shared<double>(0.0);
+  auto d11 = ComputeGraphData<double>::create(
+      d11_owner, [&d11_zero_grad_called]() { d11_zero_grad_called = true; });
   bool d12_zero_grad_called = false;
-  auto d12 = ComputeGraphData::create(
-      [&d12_zero_grad_called]() { d12_zero_grad_called = true; });
+  auto d12_owner = std::make_shared<double>(0.0);
+  auto d12 = ComputeGraphData<double>::create(
+      d12_owner, [&d12_zero_grad_called]() { d12_zero_grad_called = true; });
   bool d13_zero_grad_called = false;
-  auto d13 = ComputeGraphData::create(
-      [&d13_zero_grad_called]() { d13_zero_grad_called = true; });
+  auto d13_owner = std::make_shared<double>(0.0);
+  auto d13 = ComputeGraphData<double>::create(
+      d13_owner, [&d13_zero_grad_called]() { d13_zero_grad_called = true; });
   bool d14_zero_grad_called = false;
-  auto d14 = ComputeGraphData::create(
-      [&d14_zero_grad_called]() { d14_zero_grad_called = true; });
+  auto d14_owner = std::make_shared<double>(0.0);
+  auto d14 = ComputeGraphData<double>::create(
+      d14_owner, [&d14_zero_grad_called]() { d14_zero_grad_called = true; });
   bool d15_zero_grad_called = false;
-  auto d15 = ComputeGraphData::create(
-      [&d15_zero_grad_called]() { d15_zero_grad_called = true; });
+  auto d15_owner = std::make_shared<double>(0.0);
+  auto d15 = ComputeGraphData<double>::create(
+      d15_owner, [&d15_zero_grad_called]() { d15_zero_grad_called = true; });
   bool d16_zero_grad_called = false;
-  auto d16 = ComputeGraphData::create(
-      [&d16_zero_grad_called]() { d16_zero_grad_called = true; });
+  auto d16_owner = std::make_shared<double>(0.0);
+  auto d16 = ComputeGraphData<double>::create(
+      d16_owner, [&d16_zero_grad_called]() { d16_zero_grad_called = true; });
 
   bool d21_zero_grad_called = false;
-  auto d21 = ComputeGraphData::create(
-      [&d21_zero_grad_called]() { d21_zero_grad_called = true; });
+  auto d21_owner = std::make_shared<double>(0.0);
+  auto d21 = ComputeGraphData<double>::create(
+      d21_owner, [&d21_zero_grad_called]() { d21_zero_grad_called = true; });
   bool d22_zero_grad_called = false;
-  auto d22 = ComputeGraphData::create(
-      [&d22_zero_grad_called]() { d22_zero_grad_called = true; });
+  auto d22_owner = std::make_shared<double>(0.0);
+  auto d22 = ComputeGraphData<double>::create(
+      d22_owner, [&d22_zero_grad_called]() { d22_zero_grad_called = true; });
 
   bool d31_zero_grad_called = false;
-  auto d31 = ComputeGraphData::create(
-      [&d31_zero_grad_called]() { d31_zero_grad_called = true; });
+  auto d31_owner = std::make_shared<double>(0.0);
+  auto d31 = ComputeGraphData<double>::create(
+      d31_owner, [&d31_zero_grad_called]() { d31_zero_grad_called = true; });
 
   bool d41_zero_grad_called = false;
-  auto d41 = ComputeGraphData::create(
-      [&d41_zero_grad_called]() { d41_zero_grad_called = true; });
+  auto d41_owner = std::make_shared<double>(0.0);
+  auto d41 = ComputeGraphData<double>::create(
+      d41_owner, [&d41_zero_grad_called]() { d41_zero_grad_called = true; });
 
-  auto o11 = ComputeGraphOperation::create(
+  auto o11 = ComputeGraphOperation<double>::create(
       {{d11, nullptr}, {d12, nullptr}, {d13, nullptr}}, {d21});
 
-  auto o12 =
-      ComputeGraphOperation::create({{d15, nullptr}, {d16, nullptr}}, {d22});
+  auto o12 = ComputeGraphOperation<double>::create(
+      {{d15, nullptr}, {d16, nullptr}}, {d22});
 
-  auto o21 =
-      ComputeGraphOperation::create({{d21, nullptr}, {d14, nullptr}}, {d31}
+  auto o21 = ComputeGraphOperation<double>::create(
+      {{d21, nullptr}, {d14, nullptr}}, {d31}
 
-      );
+  );
 
-  auto o31 =
-      ComputeGraphOperation::create({{d31, nullptr}, {d22, nullptr}}, {d41});
+  auto o31 = ComputeGraphOperation<double>::create(
+      {{d31, nullptr}, {d22, nullptr}}, {d41});
 
   d12->set_requires_backward(true);
   d14->set_requires_backward(true);
 
   bool init_root_grad_called = false;
-  auto graph = ComputeGraph(
+  auto graph = ComputeGraph<double>(
       d41, [&init_root_grad_called]() { init_root_grad_called = true; });
 
   REQUIRE(!init_root_grad_called);
@@ -733,7 +1279,7 @@ TEST_CASE("ComputeGraph reset") {
   // The leaf data nodes that require a backward pass should have their zero
   // grad handler called.
   const std::initializer_list<
-      std::pair<std::shared_ptr<ComputeGraphData>, bool>>
+      std::pair<std::shared_ptr<ComputeGraphData<double>>, bool>>
       data_zero_grad_called = {{d12, d12_zero_grad_called},
                                {d14, d14_zero_grad_called}};
   for (const auto &[data, zero_grad_called] : data_zero_grad_called) {
@@ -743,7 +1289,7 @@ TEST_CASE("ComputeGraph reset") {
   // The data nodes that do not require a backward pass should not have their
   // zero grad handler called.
   const std::initializer_list<
-      std::pair<std::shared_ptr<ComputeGraphData>, bool>>
+      std::pair<std::shared_ptr<ComputeGraphData<double>>, bool>>
       data_zero_grad_not_called = {
           {d11, d11_zero_grad_called}, {d13, d13_zero_grad_called},
           {d15, d15_zero_grad_called}, {d16, d16_zero_grad_called},

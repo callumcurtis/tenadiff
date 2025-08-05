@@ -17,10 +17,10 @@ public:
   // Constructs a cross-entropy loss function with the given batch size
   // and number of classes.
   CrossEntropyLoss(dimension_size_t batch_size, dimension_size_t num_classes)
-      : softmax_out_(Tensor<T>(Shape{batch_size, num_classes})),
-        log_out_(Tensor<T>(Shape{batch_size, num_classes})),
-        mul_out_(Tensor<T>(Shape{batch_size, num_classes})),
-        neg_out_(Tensor<T>(Shape{batch_size, num_classes})) {}
+      : softmax_out_(Tensor<T>::create(Shape{batch_size, num_classes})),
+        log_out_(Tensor<T>::create(Shape{batch_size, num_classes})),
+        mul_out_(Tensor<T>::create(Shape{batch_size, num_classes})),
+        neg_out_(Tensor<T>::create(Shape{batch_size, num_classes})) {}
 
   // Calculate the cross-entropy loss between the predictions and targets and
   // return the result.
@@ -38,15 +38,15 @@ public:
       throw std::invalid_argument("The predictions and targets must have the "
                                   "same shape.");
     }
-    if (predictions.tensor_.shape() != softmax_out_.shape()) {
+    if (predictions.tensor_.shape() != softmax_out_->shape()) {
       throw std::invalid_argument(
           "The predictions and targets do not match the "
           "shape of the loss function.");
     }
-    return predictions.tensor_.softmax(1, softmax_out_)
-        .log(log_out_)
-        .mul(targets.tensor_, mul_out_)
-        .neg(neg_out_);
+    return predictions.tensor_.softmax(1, *softmax_out_)
+        .log(*log_out_)
+        .mul(targets.tensor_, *mul_out_)
+        .neg(*neg_out_);
   }
 
   // Predictions is a wrapper around a tensor that represents the predictions of
@@ -101,8 +101,8 @@ public:
 
 private:
   // Tensors to store the outputs of the tensor operations.
-  Tensor<T> softmax_out_;
-  Tensor<T> log_out_;
-  Tensor<T> mul_out_;
-  Tensor<T> neg_out_;
+  std::shared_ptr<Tensor<T>> softmax_out_;
+  std::shared_ptr<Tensor<T>> log_out_;
+  std::shared_ptr<Tensor<T>> mul_out_;
+  std::shared_ptr<Tensor<T>> neg_out_;
 };

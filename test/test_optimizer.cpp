@@ -5,18 +5,18 @@
 #include "optimizer.hpp"
 
 TEST_CASE("SGD optimizer") {
-  Tensor<double> a(Shape{2, 3}, {-4, 0, -3, 5, 12, 6});
-  Tensor<double> b(Shape{2, 3});
-  Tensor<double> c(Shape{1});
+  auto a = Tensor<double>::create(Shape{2, 3}, {-4, 0, -3, 5, 12, 6});
+  auto b = Tensor<double>::create(Shape{2, 3});
+  auto c = Tensor<double>::create(Shape{1});
 
-  SGD<double> optimizer({&a}, 0.1);
+  SGD<double> optimizer({a.get()}, 0.1);
 
-  a.set_requires_grad(true);
+  a->set_requires_grad(true);
 
-  a.pow(2, b);
-  b.sum(c);
+  a->pow(2, *b);
+  b->sum(*c);
 
-  auto compute_graph = c.compute_graph();
+  auto compute_graph = c->compute_graph();
 
   compute_graph.backward();
 
@@ -24,15 +24,15 @@ TEST_CASE("SGD optimizer") {
 
   const double margin = 1e-6;
 
-  REQUIRE_THAT(a.at({0, 0}),
+  REQUIRE_THAT(a->at({0, 0}),
                Catch::Matchers::WithinAbs(-3.200000047683716, margin));
-  REQUIRE_THAT(a.at({0, 1}), Catch::Matchers::WithinAbs(0.0, margin));
-  REQUIRE_THAT(a.at({0, 2}),
+  REQUIRE_THAT(a->at({0, 1}), Catch::Matchers::WithinAbs(0.0, margin));
+  REQUIRE_THAT(a->at({0, 2}),
                Catch::Matchers::WithinAbs(-2.4000000953674316, margin));
-  REQUIRE_THAT(a.at({1, 0}), Catch::Matchers::WithinAbs(4.0, margin));
-  REQUIRE_THAT(a.at({1, 1}),
+  REQUIRE_THAT(a->at({1, 0}), Catch::Matchers::WithinAbs(4.0, margin));
+  REQUIRE_THAT(a->at({1, 1}),
                Catch::Matchers::WithinAbs(9.600000381469727, margin));
-  REQUIRE_THAT(a.at({1, 2}),
+  REQUIRE_THAT(a->at({1, 2}),
                Catch::Matchers::WithinAbs(4.800000190734863, margin));
 }
 
@@ -41,11 +41,11 @@ TEST_CASE("SGD with zero parameters") {
 }
 
 TEST_CASE("SGD with zero learning rate") {
-  Tensor<double> a(Shape{2, 3}, {-4, 0, -3, 5, 12, 6});
-  REQUIRE_THROWS_AS(SGD<double>({&a}, 0.0), std::invalid_argument);
+  auto a = Tensor<double>::create(Shape{2, 3}, {-4, 0, -3, 5, 12, 6});
+  REQUIRE_THROWS_AS(SGD<double>({a.get()}, 0.0), std::invalid_argument);
 }
 
 TEST_CASE("SGD with negative learning rate") {
-  Tensor<double> a(Shape{2, 3}, {-4, 0, -3, 5, 12, 6});
-  REQUIRE_THROWS_AS(SGD<double>({&a}, -0.1), std::invalid_argument);
+  auto a = Tensor<double>::create(Shape{2, 3}, {-4, 0, -3, 5, 12, 6});
+  REQUIRE_THROWS_AS(SGD<double>({a.get()}, -0.1), std::invalid_argument);
 }

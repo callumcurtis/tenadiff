@@ -6,15 +6,15 @@
 #include "tensor.hpp"
 
 TEST_CASE("linear layer forward pass") {
-  Linear<float>::Weights weights(
-      Tensor<float>(Shape{3, 5}, std::vector<float>{1, 2, 3, 4, 5, 6, 7, 8, 9,
-                                                    10, 11, 12, 13, 14, 15}));
-  Linear<float>::Biases biases(
-      Tensor<float>(Shape{1, 5}, std::vector<float>{16, 17, 18, 19, 20}));
+  Linear<float>::Weights weights(Tensor<float>::create(
+      Shape{3, 5},
+      std::vector<float>{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15}));
+  Linear<float>::Biases biases(Tensor<float>::create(
+      Shape{1, 5}, std::vector<float>{16, 17, 18, 19, 20}));
   Linear<float> linear(std::move(weights), std::move(biases), 4);
-  Tensor<float> input(
+  auto input = Tensor<float>::create(
       Shape{4, 3}, std::vector<float>{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12});
-  Tensor<float> &output = linear(input);
+  auto &output = linear(*input);
   REQUIRE(output.shape() == Shape{4, 5});
   const float eps = 1e-6;
   REQUIRE(output.at({0, 0}) == Catch::Approx(62.0).epsilon(eps));
@@ -39,30 +39,40 @@ TEST_CASE("linear layer forward pass") {
   REQUIRE(output.at({3, 4}) == Catch::Approx(360.0).epsilon(eps));
 }
 
+TEST_CASE("linear layer with null weights is invalid") {
+  REQUIRE_THROWS_AS(Linear<float>::Weights(nullptr), std::invalid_argument);
+}
+
+TEST_CASE("linear layer with null biases is invalid") {
+  REQUIRE_THROWS_AS(Linear<float>::Biases(nullptr), std::invalid_argument);
+}
+
 TEST_CASE(
     "linear layer with bias shape that doesn't match weight shape is invalid") {
-  Linear<float>::Weights weights(Tensor<float>(Shape{3, 5}));
-  Linear<float>::Biases biases(Tensor<float>(Shape{1, 4}));
+  Linear<float>::Weights weights(Tensor<float>::create(Shape{3, 5}));
+  Linear<float>::Biases biases(Tensor<float>::create(Shape{1, 4}));
   REQUIRE_THROWS_AS(Linear<float>(std::move(weights), std::move(biases), 4),
                     std::invalid_argument);
 }
 
 TEST_CASE("linear layer with 1D weights is invalid") {
-  REQUIRE_THROWS_AS(Linear<float>::Weights(Tensor<float>(Shape{4})),
+  REQUIRE_THROWS_AS(Linear<float>::Weights(Tensor<float>::create(Shape{4})),
                     std::invalid_argument);
 }
 
 TEST_CASE("linear layer with 3D weights is invalid") {
-  REQUIRE_THROWS_AS(Linear<float>::Weights(Tensor<float>(Shape{3, 2, 4})),
-                    std::invalid_argument);
+  REQUIRE_THROWS_AS(
+      Linear<float>::Weights(Tensor<float>::create(Shape{3, 2, 4})),
+      std::invalid_argument);
 }
 
 TEST_CASE("linear layer with 1D biases is invalid") {
-  REQUIRE_THROWS_AS(Linear<float>::Biases(Tensor<float>(Shape{16})),
+  REQUIRE_THROWS_AS(Linear<float>::Biases(Tensor<float>::create(Shape{16})),
                     std::invalid_argument);
 }
 
 TEST_CASE("linear layer with 3D biases is invalid") {
-  REQUIRE_THROWS_AS(Linear<float>::Biases(Tensor<float>(Shape{3, 2, 2})),
-                    std::invalid_argument);
+  REQUIRE_THROWS_AS(
+      Linear<float>::Biases(Tensor<float>::create(Shape{3, 2, 2})),
+      std::invalid_argument);
 }

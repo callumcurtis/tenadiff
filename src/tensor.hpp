@@ -26,17 +26,27 @@
 // For this reason, all public instance methods are non-const, as the tensor
 // must be registered as non-const for the backward pass.
 template <typename T> class Tensor {
+  // Private type to only allow construction of Tensor through create.
+  // https://en.cppreference.com/w/cpp/memory/enable_shared_from_this.html
+  //
+  // Constructors with this type do not initialize the data node member.
+  struct WithoutNode {
+    explicit WithoutNode() = default;
+  };
+
 public:
   // No default constructor.
   Tensor() = delete;
 
   // Constructs a tensor with the given shape and data.
   //
-  // A data node is automatically created for the tensor.
-  Tensor(Shape shape, std::vector<T> data)
+  // Does not initialize the data node. The public `create` methods
+  // must be used to initialize the data node. Internal methods
+  // may invoke this constructor to construct gradient tensors
+  // which do not have their own data nodes.
+  Tensor(WithoutNode /*unused*/, Shape shape, std::vector<T> data)
       : shape_(std::move(shape)), data_(std::move(data)),
-        strides_(shape_.numdim()),
-        node_(ComputeGraphData::create([this]() { this->zero_grad(); })) {
+        strides_(shape_.numdim()) {
     if (shape_.numel() == 0) {
       throw std::invalid_argument("The tensor is empty.");
     }
@@ -55,10 +65,32 @@ public:
 
   // Constructs a tensor with the given shape.
   //
-  // The data is initialized to zero. A data node is automatically created for
-  // the tensor.
-  explicit Tensor(Shape shape)
-      : Tensor(std::move(shape), std::vector<T>(shape.numel())) {}
+  // The data is initialized to zero.
+  //
+  // Does not initialize the data node. The public `create` methods
+  // must be used to initialize the data node. Internal methods
+  // may invoke this constructor to construct gradient tensors
+  // which do not have their own data nodes.
+  Tensor(WithoutNode /*unused*/, Shape shape)
+      : Tensor(WithoutNode(), std::move(shape), std::vector<T>(shape.numel())) {
+  }
+
+  // Create a new tensor with the given shape and data.
+  static auto create(Shape shape, std::vector<T> data)
+      -> std::shared_ptr<Tensor> {
+    auto tensor = std::make_shared<Tensor>(WithoutNode(), std::move(shape),
+                                           std::move(data));
+    tensor->node_ = ComputeGraphData<Tensor>::create(
+        tensor, [tensor]() { tensor->zero_grad(); });
+    return tensor;
+  }
+
+  // Create a new tensor with the given shape.
+  //
+  // The data is initialized to zero.
+  static auto create(Shape shape) -> std::shared_ptr<Tensor> {
+    return create(std::move(shape), std::vector<T>(shape.numel()));
+  }
 
   // Returns the shape of the tensor.
   [[nodiscard]] auto shape() const -> const Shape & { return shape_; }
@@ -119,7 +151,7 @@ public:
   //
   // Returns the output tensor to enable method chaining.
   auto broadcast(Tensor &out) -> Tensor & {
-    ComputeGraphOperation::create(
+    ComputeGraphOperation<Tensor>::create(
         {
             {this->node_,
              [this, &out]() {
@@ -171,25 +203,10 @@ public:
   // by the transpose operation. This method is intended to be called once to
   // create an input tensor with the correct shape before training, and is not
   // intended to be called during each forward pass.
-  [[nodiscard]] static auto transpose(const Tensor &source) -> Tensor {
+  [[nodiscard]] static auto transpose(const Tensor &source)
+      -> std::shared_ptr<Tensor> {
     // TODO: move to an instance method that is included in the compute graph.
-
-    if (source.shape_.numdim() != 2) {
-      throw std::invalid_argument("The source tensor must be 2-dimensional.");
-    }
-
-    // TODO: instead of copying to a different tensor, return a view of the
-    // source tensor. This would require separating tensor storage from the
-    // view.
-
-    Tensor<T> out(Shape{source.shape_[1], source.shape_[0]});
-
-    for (dimension_size_t i = 0; i < source.shape_.numel(); ++i) {
-      const dimension_size_t row = i / source.shape_[1];
-      const dimension_size_t col = i % source.shape_[1];
-      out.data_[(col * source.shape_[0]) + row] = source.data_[i];
-    }
-    return out;
+    return std::make_shared<Tensor>(transpose_(source));
   }
 
   // Matrix multiply the tensor with another tensor and store the result in an
@@ -197,21 +214,21 @@ public:
   //
   // Returns the output tensor to enable method chaining.
   auto matmul(Tensor &other, Tensor &out) -> Tensor & {
-    ComputeGraphOperation::create(
+    ComputeGraphOperation<Tensor>::create(
         {
             {this->node_,
              [this, &other, &out]() {
                // d_this += d_out @ other.T
-               Tensor<T> transposed_other(transpose(other));
-               Tensor<T> this_gradient_delta(this->shape_);
+               Tensor transposed_other(transpose_(other));
+               Tensor this_gradient_delta(WithoutNode(), this->shape_);
                out.gradient_->matmul_(transposed_other, this_gradient_delta);
                this->ensured_gradient().add_(this_gradient_delta);
              }},
             {other.node_,
              [this, &other, &out]() {
                // d_other += this.T @ d_out
-               Tensor<T> transposed_this(transpose(*this));
-               Tensor<T> other_gradient_delta(other.shape_);
+               Tensor transposed_this(transpose_(*this));
+               Tensor other_gradient_delta(WithoutNode(), other.shape_);
                transposed_this.matmul_(*out.gradient_, other_gradient_delta);
                other.ensured_gradient().add_(other_gradient_delta);
              }},
@@ -225,7 +242,7 @@ public:
   //
   // Returns the output tensor to enable method chaining.
   auto add(Tensor &other, Tensor &out) -> Tensor & {
-    ComputeGraphOperation::create(
+    ComputeGraphOperation<Tensor>::create(
         {
             {this->node_,
              // d_this += d_out
@@ -247,7 +264,7 @@ public:
   //
   // Returns the output tensor to enable method chaining.
   auto relu(Tensor &out) -> Tensor & {
-    ComputeGraphOperation::create(
+    ComputeGraphOperation<Tensor>::create(
         {
             {this->node_,
              [this, &out]() {
@@ -280,7 +297,7 @@ public:
   //
   // Returns the output tensor to enable method chaining.
   auto softmax(const dimension_count_t dim, Tensor &out) -> Tensor & {
-    ComputeGraphOperation::create(
+    ComputeGraphOperation<Tensor>::create(
         {
             {this->node_,
              [this, &out, dim]() {
@@ -372,12 +389,12 @@ public:
   auto pow(const T power, Tensor &out) -> Tensor & {
     // TODO: support tensors as powers
     // TODO: support propagating the backward pass through the power
-    ComputeGraphOperation::create(
+    ComputeGraphOperation<Tensor>::create(
         {
             {this->node_,
              [this, &out, power]() {
                // d_this += d_out * power * this^(power - 1)
-               Tensor<T> this_gradient_delta(this->shape_);
+               Tensor this_gradient_delta(WithoutNode(), this->shape_);
                if (power == 2) {
                  // If the original power is 2, the power would become 1 after
                  // the derivative. Avoid the no-op by skipping the pow_
@@ -402,12 +419,12 @@ public:
   //
   // Returns the output tensor to enable method chaining.
   auto log(Tensor &out) -> Tensor & {
-    ComputeGraphOperation::create(
+    ComputeGraphOperation<Tensor>::create(
         {
             {this->node_,
              [this, &out]() {
                // d_this += d_out / this
-               Tensor<T> this_gradient_delta(this->shape_);
+               Tensor this_gradient_delta(WithoutNode(), this->shape_);
                out.gradient_->div_(*this, this_gradient_delta);
                this->ensured_gradient().add_(this_gradient_delta);
              }},
@@ -423,19 +440,19 @@ public:
   //
   // Returns the output tensor to enable method chaining.
   auto mul(Tensor &other, Tensor &out) -> Tensor & {
-    ComputeGraphOperation::create(
+    ComputeGraphOperation<Tensor>::create(
         {
             {this->node_,
              [this, &other, &out]() {
                // d_this += d_out * other
-               Tensor<T> this_gradient_delta(this->shape_);
+               Tensor this_gradient_delta(WithoutNode(), this->shape_);
                out.gradient_->mul_(other, this_gradient_delta);
                this->ensured_gradient().add_(this_gradient_delta);
              }},
             {other.node_,
              [this, &other, &out]() {
                // d_other += this * d_out
-               Tensor<T> other_gradient_delta(other.shape_);
+               Tensor other_gradient_delta(WithoutNode(), other.shape_);
                this->mul_(*out.gradient_, other_gradient_delta);
                other.ensured_gradient().add_(other_gradient_delta);
              }},
@@ -450,7 +467,7 @@ public:
   //
   // Returns the output tensor to enable method chaining.
   auto neg(Tensor &out) -> Tensor & {
-    ComputeGraphOperation::create(
+    ComputeGraphOperation<Tensor>::create(
         {
             {this->node_,
              [this, &out]() {
@@ -468,7 +485,7 @@ public:
   //
   // Returns the output tensor to enable method chaining.
   auto sum(Tensor &out) -> Tensor & {
-    ComputeGraphOperation::create(
+    ComputeGraphOperation<Tensor>::create(
         {
             {this->node_,
              [this, &out]() {
@@ -506,7 +523,7 @@ public:
   // If the tensor does not require a gradient, a logic error is thrown.
   // If the tensor does not have a gradient from a backward pass, a logic error
   // is thrown.
-  [[nodiscard]] auto grad() const -> const Tensor<T> & {
+  [[nodiscard]] auto grad() const -> const Tensor & {
     if (!node_->is_leaf()) {
       throw std::logic_error(
           "Only leaf tensors have their gradients persisted.");
@@ -541,13 +558,14 @@ public:
   //
   // The tensor must be a 1-dimensional tensor of size 1 for compatibility with
   // the backward pass.
-  [[nodiscard]] auto compute_graph() -> ComputeGraph {
+  [[nodiscard]] auto compute_graph() -> ComputeGraph<Tensor> {
     if (shape_ != Shape{1}) {
       throw std::invalid_argument(
           "The tensor must be a 1-dimensional tensor of size 1.");
     }
     return ComputeGraph(node_, [this]() {
-      this->gradient_ = std::make_unique<Tensor<T>>(shape_, std::vector<T>{1});
+      this->gradient_ =
+          std::make_unique<Tensor>(WithoutNode(), shape_, std::vector<T>{1});
     });
   }
 
@@ -583,19 +601,23 @@ private:
 
   // The data node representing the tensor in the compute graph.
   //
-  // Each tensor has an associated data node.
+  // Each tensor, except for gradient tensors, have an associated data node.
+  // The data node is used to represent the tensor in the compute graph,
+  // and is necessary for the backward pass. Since gradient tensors do not
+  // themselves require a gradient, they do not require a data node.
+  //
   // The lifetime of the data node matches the lifetime of the tensor.
   // The data node is attached to other nodes during the forward pass.
   // After the backward pass and before the next forward pass, the data node
   // should be detached from the compute graph by resetting the compute graph.
-  std::shared_ptr<ComputeGraphData> node_;
+  std::shared_ptr<ComputeGraphData<Tensor>> node_;
 
   // The gradient of the tensor.
   //
   // During the backward pass, gradients are moved through inner nodes
   // toward the leaves. The gradient is only persisted for leaf tensors
   // requiring a gradient.
-  std::unique_ptr<Tensor<T>> gradient_;
+  std::unique_ptr<Tensor> gradient_;
 
   // Apply the provided unary operation to the current tensor and store the
   // result in an output tensor.
@@ -909,10 +931,28 @@ private:
     return out;
   }
 
+  [[nodiscard]] static auto transpose_(const Tensor &source) -> Tensor {
+    if (source.shape_.numdim() != 2) {
+      throw std::invalid_argument("The source tensor must be 2-dimensional.");
+    }
+
+    // TODO: instead of copying to a different tensor, return a view of the
+    // source tensor. This would require separating tensor storage from the
+    // view.
+
+    Tensor out(WithoutNode(), Shape{source.shape_[1], source.shape_[0]});
+    for (dimension_size_t i = 0; i < source.shape_.numel(); ++i) {
+      const dimension_size_t row = i / source.shape_[1];
+      const dimension_size_t col = i % source.shape_[1];
+      out.data_[(col * source.shape_[0]) + row] = source.data_[i];
+    }
+    return out;
+  }
+
   // Returns the tensor's gradient, creating it if it does not exist.
-  [[nodiscard]] auto ensured_gradient() -> Tensor<T> & {
+  [[nodiscard]] auto ensured_gradient() -> Tensor & {
     if (!gradient_) {
-      gradient_ = std::make_unique<Tensor<T>>(shape_);
+      gradient_ = std::make_unique<Tensor>(WithoutNode(), shape_);
     }
     return *gradient_;
   }

@@ -34,16 +34,17 @@ public:
       dimension_size_t batch_size)
       : weights_(std::move(weights.tensor_)),
         biases_(std::move(biases.tensor_)),
-        broadcast_out_(Tensor<T>(Shape{batch_size, biases_.shape().numel()})),
-        matmul_out_(Tensor<T>(Shape{batch_size, weights_.shape()[1]})),
-        add_out_(Tensor<T>(Shape{batch_size, weights_.shape()[1]})) {
-    if (weights_.shape()[1] != biases_.shape()[1]) {
+        broadcast_out_(
+            Tensor<T>::create(Shape{batch_size, biases_->shape().numel()})),
+        matmul_out_(Tensor<T>::create(Shape{batch_size, weights_->shape()[1]})),
+        add_out_(Tensor<T>::create(Shape{batch_size, weights_->shape()[1]})) {
+    if (weights_->shape()[1] != biases_->shape()[1]) {
       throw std::invalid_argument("The number of columns in the weights "
                                   "must match the number of elements in "
                                   "the biases.");
     }
-    Module<T>::register_parameter(weights_);
-    Module<T>::register_parameter(biases_);
+    Module<T>::register_parameter(*weights_);
+    Module<T>::register_parameter(*biases_);
   }
 
   // Forward pass.
@@ -52,15 +53,15 @@ public:
   // The output will be of shape (batch_size, output_size).
   // The returned tensor will be modified in-place during each forward pass.
   [[nodiscard]] auto operator()(Tensor<T> &input) -> Tensor<T> & {
-    return input.matmul(weights_, matmul_out_)
-        .add(biases_.broadcast(broadcast_out_), add_out_);
+    return input.matmul(*weights_, *matmul_out_)
+        .add(biases_->broadcast(*broadcast_out_), *add_out_);
   }
 
   // Returns the weights of the linear layer.
-  [[nodiscard]] auto weights() const -> const Tensor<T> & { return weights_; }
+  [[nodiscard]] auto weights() const -> const Tensor<T> & { return *weights_; }
 
   // Returns the biases of the linear layer.
-  [[nodiscard]] auto biases() const -> const Tensor<T> & { return biases_; }
+  [[nodiscard]] auto biases() const -> const Tensor<T> & { return *biases_; }
 
   // Weights is a wrapper around a tensor that represents the weights of a
   // linear layer.
@@ -72,14 +73,18 @@ public:
     Weights() = delete;
 
     // Constructs a weights object with the given weights.
-    explicit Weights(Tensor<T> &&weights) : tensor_(std::move(weights)) {
-      if (tensor_.shape().numdim() != 2) {
+    explicit Weights(std::shared_ptr<Tensor<T>> weights)
+        : tensor_(std::move(weights)) {
+      if (!tensor_) {
+        throw std::invalid_argument("The weights must not be null.");
+      }
+      if (tensor_->shape().numdim() != 2) {
         throw std::invalid_argument("The weights must be a 2D tensor.");
       }
     }
 
   private:
-    Tensor<T> tensor_;
+    std::shared_ptr<Tensor<T>> tensor_;
   };
 
   // Biases is a wrapper around a tensor that represents the biases of a linear
@@ -92,24 +97,28 @@ public:
     Biases() = delete;
 
     // Constructs a biases object with the given biases.
-    explicit Biases(Tensor<T> &&biases) : tensor_(std::move(biases)) {
-      if (tensor_.shape().numdim() != 2 || tensor_.shape()[0] != 1) {
+    explicit Biases(std::shared_ptr<Tensor<T>> biases)
+        : tensor_(std::move(biases)) {
+      if (!tensor_) {
+        throw std::invalid_argument("The biases must not be null.");
+      }
+      if (tensor_->shape().numdim() != 2 || tensor_->shape()[0] != 1) {
         throw std::invalid_argument(
             "The biases must be a 2D tensor with a single row.");
       }
     }
 
   private:
-    Tensor<T> tensor_;
+    std::shared_ptr<Tensor<T>> tensor_;
   };
 
 private:
   // Weights have shape (input_size, output_size).
-  Tensor<T> weights_;
+  std::shared_ptr<Tensor<T>> weights_;
   // Biases have shape (batch_size, output_size).
-  Tensor<T> biases_;
+  std::shared_ptr<Tensor<T>> biases_;
   // Tensors to store the outputs of the tensor operations.
-  Tensor<T> broadcast_out_;
-  Tensor<T> matmul_out_;
-  Tensor<T> add_out_;
+  std::shared_ptr<Tensor<T>> broadcast_out_;
+  std::shared_ptr<Tensor<T>> matmul_out_;
+  std::shared_ptr<Tensor<T>> add_out_;
 };

@@ -24,7 +24,7 @@ TEST_CASE("multi-class classifier forward and backward pass") {
   const dimension_size_t h2_dim = 8;
   const dimension_size_t o_dim = 4;
 
-  Tensor<double> inputs(
+  auto inputs = Tensor<double>::create(
       Shape{batch_size, i_dim},
       std::vector<double>{
           -1.3925e-01, 8.7893e-01,  -3.4438e-01, -1.2527e-01, -8.4756e-01,
@@ -48,11 +48,11 @@ TEST_CASE("multi-class classifier forward and backward pass") {
           1.1918e-01,  -2.6108e-01, -7.1283e-01, -3.9326e-01, 2.9311e-01,
           -1.4442e-01});
 
-  Tensor<double> targets(
+  auto targets = Tensor<double>::create(
       Shape{batch_size, o_dim},
       std::vector<double>{0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0});
 
-  Linear<double>::Weights weights1(Tensor<double>(
+  Linear<double>::Weights weights1(Tensor<double>::create(
       Shape{i_dim, h1_dim},
       std::vector<double>{
           0.1045,  -0.1201, 0.0213,  0.1162,  -0.1521, 0.0742,  -0.0203,
@@ -130,16 +130,16 @@ TEST_CASE("multi-class classifier forward and backward pass") {
           -0.0153, 0.0317,  0.0175,  0.0431,  -0.0613, -0.0492, -0.0463,
           -0.0641}));
 
-  Linear<double>::Biases biases1(Tensor<double>(
+  Linear<double>::Biases biases1(Tensor<double>::create(
       Shape{1, h1_dim},
       std::vector<double>{-0.0360, -0.0541, -0.0594, -0.1563, 0.0824, 0.0322,
                           -0.0800, 0.1143, 0.0287, 0.0907, 0.0151, 0.0178,
                           0.0738, 0.0142, 0.1302, -0.0767}));
 
   Linear<double> linear1(std::move(weights1), std::move(biases1), batch_size);
-  Tensor<double> activated_linear1(Shape{batch_size, h1_dim});
+  auto activated_linear1 = Tensor<double>::create(Shape{batch_size, h1_dim});
 
-  Linear<double>::Weights weights2(Tensor<double>(
+  Linear<double>::Weights weights2(Tensor<double>::create(
       Shape{h1_dim, h2_dim},
       std::vector<double>{
           0.1293,  0.0088,  0.1697,  0.1316,  -0.0678, -0.1540, 0.0226,
@@ -162,14 +162,14 @@ TEST_CASE("multi-class classifier forward and backward pass") {
           -0.0812, 0.2178,  -0.1075, 0.0122,  0.2234,  -0.1226, 0.0114,
           -0.0019, -0.1272}));
 
-  Linear<double>::Biases biases2(Tensor<double>(
+  Linear<double>::Biases biases2(Tensor<double>::create(
       Shape{1, h2_dim}, std::vector<double>{-0.1909, -0.1755, 0.1311, -0.1313,
                                             0.0415, 0.1971, 0.0854, -0.1206}));
 
   Linear<double> linear2(std::move(weights2), std::move(biases2), batch_size);
-  Tensor<double> activated_linear2(Shape{batch_size, h2_dim});
+  auto activated_linear2 = Tensor<double>::create(Shape{batch_size, h2_dim});
 
-  Linear<double>::Weights weights3(Tensor<double>(
+  Linear<double>::Weights weights3(Tensor<double>::create(
       Shape{h2_dim, o_dim},
       std::vector<double>{-0.1982, 0.0187,  0.0851,  0.1373,  0.1376,  -0.2069,
                           -0.0260, -0.0569, -0.2169, 0.0365,  -0.1478, -0.0726,
@@ -178,21 +178,22 @@ TEST_CASE("multi-class classifier forward and backward pass") {
                           0.0978,  0.3277,  0.1953,  -0.3347, 0.1364,  0.3069,
                           -0.1745, 0.1306}));
 
-  Linear<double>::Biases biases3(Tensor<double>(
+  Linear<double>::Biases biases3(Tensor<double>::create(
       Shape{1, o_dim}, std::vector<double>{-0.1510, -0.3314, 0.0146, -0.1361}));
 
   Linear<double> linear3(std::move(weights3), std::move(biases3), batch_size);
 
-  auto &linear3_output = linear3(
-      linear2(linear1(inputs).relu(activated_linear1)).relu(activated_linear2));
+  auto &linear3_output =
+      linear3(linear2(linear1(*inputs).relu(*activated_linear1))
+                  .relu(*activated_linear2));
 
   CrossEntropyLoss<double> loss_fn(batch_size, o_dim);
   auto &loss_tensor =
       loss_fn(CrossEntropyLoss<double>::Predictions(linear3_output),
-              CrossEntropyLoss<double>::Targets(targets));
+              CrossEntropyLoss<double>::Targets(*targets));
 
-  Tensor<double> loss_tensor_sum(Shape{1});
-  loss_tensor.sum(loss_tensor_sum);
+  auto loss_tensor_sum = Tensor<double>::create(Shape{1});
+  loss_tensor.sum(*loss_tensor_sum);
 
   const double margin = 1e-6;
 
@@ -237,10 +238,10 @@ TEST_CASE("multi-class classifier forward and backward pass") {
   REQUIRE_THAT(loss_tensor.at({2, 2}), Catch::Matchers::WithinAbs(0.0, margin));
   REQUIRE_THAT(loss_tensor.at({2, 3}), Catch::Matchers::WithinAbs(0.0, margin));
 
-  REQUIRE_THAT(loss_tensor_sum.at({0}),
+  REQUIRE_THAT(loss_tensor_sum->at({0}),
                Catch::Matchers::WithinAbs(3.953927993774414, margin));
 
-  auto compute_graph = loss_tensor_sum.compute_graph();
+  auto compute_graph = loss_tensor_sum->compute_graph();
 
   compute_graph.backward();
 
