@@ -4,6 +4,7 @@ stdenv.mkDerivation {
   name = "coverage";
 
   src = lib.sourceByRegex ./.. [
+    "^include.*$"
     "^src.*$"
     "^test.*$"
     "^CMakeLists\.txt$"
