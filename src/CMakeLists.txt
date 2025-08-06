@@ -1,12 +1,24 @@
-add_library(nanonet_lib
+add_library(nanonet STATIC
   shape.cpp
 )
 
-target_include_directories(nanonet_lib
-  PUBLIC
-  ${CMAKE_CURRENT_SOURCE_DIR}/../include
-  PRIVATE
-  ${CMAKE_CURRENT_SOURCE_DIR}
+add_library(NanoNet::nanonet ALIAS nanonet)
+
+target_include_directories(nanonet PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../include>
+  $<INSTALL_INTERFACE:include>
 )
 
-add_library(NanoNet::nanonet ALIAS nanonet_lib)
+install(TARGETS nanonet EXPORT nanonetTargets
+  ARCHIVE DESTINATION lib
+)
+
+install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/../include/ DESTINATION include
+  FILES_MATCHING PATTERN "*.hpp"
+)
+
+install(EXPORT nanonetTargets
+  FILE NanoNetConfig.cmake
+  NAMESPACE NanoNet::
+  DESTINATION lib/cmake/NanoNet
+)

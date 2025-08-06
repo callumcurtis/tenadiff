@@ -4,6 +4,8 @@ project(NanoNet LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 
+set(CMAKE_STATIC_LIBRARY_PREFIX "")
+
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(ENABLE_COVERAGE "Enable coverage reporting" OFF)

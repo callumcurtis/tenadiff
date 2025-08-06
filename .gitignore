@@ -1,5 +1,6 @@
 # cmake
 build/
+install/
 CMakeCache.txt
 CMakeFiles/
 

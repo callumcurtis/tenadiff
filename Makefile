@@ -1,4 +1,4 @@
-.PHONY: test format lint lint-changed fix generate-coverage verify coverage setup-pre-commit
+.PHONY: test format lint lint-changed fix generate-coverage verify coverage setup-pre-commit install clean
 
 test:
 	nix run .#test
@@ -30,3 +30,11 @@ coverage: generate-coverage
 setup-pre-commit:
 	echo "make verify" > .git/hooks/pre-commit
 	chmod +x .git/hooks/pre-commit
+
+install:
+	cmake -S . -B build -DCMAKE_INSTALL_PREFIX=./install
+	cmake --build build --target nanonet
+	cmake --install build
+
+clean:
+	rm -rf build install coverage

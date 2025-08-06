@@ -20,5 +20,3 @@ target_link_libraries(test
   NanoNet::nanonet
   Catch2::Catch2WithMain
 )
-
-install(TARGETS test DESTINATION bin)
