@@ -12,10 +12,6 @@
         pkgs = nixpkgs.legacyPackages.${system};
       in
       {
-        packages = {
-          test = pkgs.callPackage ./nix/test.nix { };
-          coverage = pkgs.callPackage ./nix/coverage.nix { };
-        };
         devShells.default = pkgs.mkShell {
           packages = with pkgs; [
             cmake

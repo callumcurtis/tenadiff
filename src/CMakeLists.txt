@@ -13,7 +13,7 @@ install(TARGETS nanonet EXPORT nanonetTargets
   ARCHIVE DESTINATION lib
 )
 
-install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/../include/ DESTINATION include
+install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/../include/ DESTINATION include/nanonet
   FILES_MATCHING PATTERN "*.hpp"
 )
 
