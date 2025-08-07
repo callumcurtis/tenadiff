@@ -522,6 +522,30 @@ public:
     return sum_(out);
   }
 
+  // Calculate the mean of the tensor and store the result in an output tensor.
+  //
+  // The output tensor must be a 1-dimensional tensor of size 1.
+  //
+  // Returns the output tensor to enable method chaining.
+  auto mean(Tensor &out) -> Tensor & {
+    ComputeGraphOperation<Tensor>::create(
+        {
+            {this->node_,
+             [this, &out]() {
+               // TODO: expand add_ to support zero-copy broadcasting.
+               // d_this += d_out / n
+               const auto scale = 1.0 / shape_.numel();
+               auto &this_gradient = this->ensured_gradient();
+               for (dimension_size_t i = 0; i < this_gradient.shape_.numel();
+                    ++i) {
+                 this_gradient.data_[i] += out.gradient_->data_[0] * scale;
+               }
+             }},
+        },
+        {out.node_});
+    return mean_(out);
+  }
+
   // Set whether the tensor requires a gradient.
   //
   // If the tensor is not a leaf in the compute graph, a logic error is thrown.
@@ -897,6 +921,12 @@ private:
           out_element = this_element / other_element;
         },
         other, out);
+  }
+
+  auto div_(const T scalar) -> Tensor & { return mul_(1 / scalar); }
+
+  auto mean_(Tensor &out) const -> Tensor & {
+    return sum_(out).div_(shape_.numel());
   }
 
   // Fill the tensor with zeros in-place.

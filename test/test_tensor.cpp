@@ -1034,6 +1034,48 @@ TEST_CASE("sub backward pass") {
   REQUIRE_THAT(b_grad.at({1, 4}), Catch::Matchers::WithinAbs(2.0, margin));
 }
 
+TEST_CASE("mean forward pass") {
+  auto a = Tensor<double>::create(
+      Shape{2, 5}, std::vector<double>{-1, -4, 4, 9, 9, 4, -4, -5, 7, 2});
+  auto b = Tensor<double>::create(Shape{1});
+  a->mean(*b);
+  const double margin = 1e-6;
+  REQUIRE_THAT(b->at({0}),
+               Catch::Matchers::WithinAbs(2.0999999046325684, margin));
+}
+
+TEST_CASE("mean backward pass") {
+  auto a = Tensor<double>::create(
+      Shape{2, 5}, std::vector<double>{-1, -4, 4, 9, 9, 4, -4, -5, 7, 2});
+  a->set_requires_grad(true);
+  auto b = Tensor<double>::create(Shape{1});
+  a->mean(*b);
+  auto compute_graph = b->compute_graph();
+  compute_graph.backward();
+  const auto &a_grad = a->grad();
+  const double margin = 1e-6;
+  REQUIRE_THAT(a_grad.at({0, 0}),
+               Catch::Matchers::WithinAbs(0.10000000149011612, margin));
+  REQUIRE_THAT(a_grad.at({0, 1}),
+               Catch::Matchers::WithinAbs(0.10000000149011612, margin));
+  REQUIRE_THAT(a_grad.at({0, 2}),
+               Catch::Matchers::WithinAbs(0.10000000149011612, margin));
+  REQUIRE_THAT(a_grad.at({0, 3}),
+               Catch::Matchers::WithinAbs(0.10000000149011612, margin));
+  REQUIRE_THAT(a_grad.at({0, 4}),
+               Catch::Matchers::WithinAbs(0.10000000149011612, margin));
+  REQUIRE_THAT(a_grad.at({1, 0}),
+               Catch::Matchers::WithinAbs(0.10000000149011612, margin));
+  REQUIRE_THAT(a_grad.at({1, 1}),
+               Catch::Matchers::WithinAbs(0.10000000149011612, margin));
+  REQUIRE_THAT(a_grad.at({1, 2}),
+               Catch::Matchers::WithinAbs(0.10000000149011612, margin));
+  REQUIRE_THAT(a_grad.at({1, 3}),
+               Catch::Matchers::WithinAbs(0.10000000149011612, margin));
+  REQUIRE_THAT(a_grad.at({1, 4}),
+               Catch::Matchers::WithinAbs(0.10000000149011612, margin));
+}
+
 TEST_CASE("relu backward pass") {
   auto a = Tensor<double>::create(
       Shape{3, 5},
