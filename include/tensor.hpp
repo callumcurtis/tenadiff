@@ -257,6 +257,26 @@ public:
     return add_(other, out);
   }
 
+  // Subtract another tensor from the current tensor and store the result in an
+  // output tensor.
+  //
+  // Returns the output tensor to enable method chaining.
+  auto sub(Tensor &other, Tensor &out) -> Tensor & {
+    ComputeGraphOperation<Tensor>::create(
+        {
+            {this->node_,
+             // d_this += d_out
+             [this, &out]() { this->ensured_gradient().add_(*out.gradient_); }},
+            {other.node_,
+             [&other, &out]() {
+               // d_other -= d_out
+               other.ensured_gradient().sub_(*out.gradient_);
+             }},
+        },
+        {out.node_});
+    return sub_(other, out);
+  }
+
   // Apply the ReLU function element-wise to the tensor and store the result
   // in an output tensor.
   //
