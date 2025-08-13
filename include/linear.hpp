@@ -13,7 +13,7 @@ public:
   // No default constructor.
   Linear() = delete;
 
-  // Constructs a linear layer with the given weights, biases, and batch size.
+  // Constructs a linear layer with the given batch size, weights, and biases.
   //
   // The weights and biases must have compatible dimensions.
   // The weights must be of size (input_size, output_size).
@@ -25,8 +25,8 @@ public:
   // This will require allocating new tensors for each forward pass.
   // Therefore, only allow the batch size to be specified during the forward
   // pass after a tensor caching layer is implemented.
-  Linear(Linear::Weights weights, Linear::Biases biases,
-         dimension_size_t batch_size)
+  Linear(dimension_size_t batch_size, Linear::Weights weights,
+         Linear::Biases biases)
       : weights_(std::move(weights.tensor_)),
         biases_(std::move(biases.tensor_)),
         biases_broadcasted(
@@ -42,12 +42,49 @@ public:
     biases_->set_requires_grad(true);
   }
 
+  // Constructs a linear layer with the given batch size, input size, and output
+  // size.
+  //
+  // The weights will be of size (input_size, output_size).
+  // The biases will be of size (1, output_size).
+  // The batch size is the number of examples in the input tensor
+  // during the forward pass.
+  //
+  // The weights are initialized using Kaiming uniform initialization.
+  // The biases are initialized using a uniform distribution between
+  // -sqrt(1.0 / input_size) and sqrt(1.0 / input_size).
+  //
+  // TODO: allow the batch size to be specified during the forward pass.
+  // This will require allocating new tensors for each forward pass.
+  // Therefore, only allow the batch size to be specified during the forward
+  // pass after a tensor caching layer is implemented.
+  Linear(dimension_size_t batch_size, dimension_size_t input_size,
+         dimension_size_t output_size)
+      : Linear(batch_size,
+               Weights(Tensor<T>::Init::kaiming_uniform(
+                   Shape{input_size, output_size})),
+               Biases(Tensor<T>::Init::uniform(
+                   Shape{1, output_size},
+                   -std::sqrt(1.0 / static_cast<T>(input_size)),
+                   std::sqrt(1.0 / static_cast<T>(input_size))))) {}
+
   // Forward pass.
   //
   // The input must be of shape (batch_size, input_size).
   // The output will be of shape (batch_size, output_size).
   // The returned tensor will be modified in-place during each forward pass.
   [[nodiscard]] auto operator()(Tensor<T> &input) -> Tensor<T> & {
+    if (input.shape().numdim() != 2) {
+      throw std::invalid_argument("The input must be a 2D tensor.");
+    }
+    if (input.shape()[1] != weights_->shape()[0]) {
+      throw std::invalid_argument("The second dimension of the input must "
+                                  "match the first dimension of the weights.");
+    }
+    if (input.shape()[0] != biases_broadcasted->shape()[0]) {
+      throw std::invalid_argument(
+          "The first dimension of the input must match the batch size.");
+    }
     return input.matmul(*weights_, *matmul_out_)
         .add(biases_->broadcast(*biases_broadcasted), *add_out_);
   }
