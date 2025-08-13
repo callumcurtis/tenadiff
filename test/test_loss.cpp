@@ -68,23 +68,11 @@ TEST_CASE("targets that are not 2D") {
                     std::invalid_argument);
 }
 
-TEST_CASE("mean squared error loss with predictions that are not 1D") {
-  auto predictions = Tensor<float>::create(Shape{3, 4, 5});
-  REQUIRE_THROWS_AS(MeanSquaredErrorLoss<float>::Predictions(*predictions),
-                    std::invalid_argument);
-}
-
-TEST_CASE("mean squared error loss with targets that are not 1D") {
-  auto targets = Tensor<float>::create(Shape{3, 4, 5});
-  REQUIRE_THROWS_AS(MeanSquaredErrorLoss<float>::Targets(*targets),
-                    std::invalid_argument);
-}
-
 TEST_CASE("mean squared error loss with targets and predictions that are not "
           "the same shape") {
   auto predictions = Tensor<float>::create(Shape{4});
   auto targets = Tensor<float>::create(Shape{5});
-  MeanSquaredErrorLoss<float> loss_fn(3);
+  MeanSquaredErrorLoss<float> loss_fn(Shape{3});
   REQUIRE_THROWS_AS(
       loss_fn(MeanSquaredErrorLoss<float>::Predictions(*predictions),
               MeanSquaredErrorLoss<float>::Targets(*targets)),
@@ -95,7 +83,7 @@ TEST_CASE("mean squared error loss with targets and predictions that do not "
           "match the shape of the loss function") {
   auto predictions = Tensor<float>::create(Shape{4});
   auto targets = Tensor<float>::create(Shape{4});
-  MeanSquaredErrorLoss<float> loss_fn(3);
+  MeanSquaredErrorLoss<float> loss_fn(Shape{3});
   REQUIRE_THROWS_AS(
       loss_fn(MeanSquaredErrorLoss<float>::Predictions(*predictions),
               MeanSquaredErrorLoss<float>::Targets(*targets)),
@@ -103,7 +91,7 @@ TEST_CASE("mean squared error loss with targets and predictions that do not "
 }
 
 TEST_CASE("mean squared error loss") {
-  MeanSquaredErrorLoss<float> loss_fn(3);
+  MeanSquaredErrorLoss<float> loss_fn(Shape{3});
   auto predictions =
       Tensor<float>::create(Shape{3}, std::vector<float>{0.1, 0.2, 0.3});
   auto targets =

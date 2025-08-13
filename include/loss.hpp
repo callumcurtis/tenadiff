@@ -113,17 +113,16 @@ public:
   // No default constructor.
   MeanSquaredErrorLoss() = delete;
 
-  // Constructs a mean squared error loss function with the given batch size.
-  explicit MeanSquaredErrorLoss(dimension_size_t batch_size)
-      : sub_out_(Tensor<T>::create(Shape{batch_size})),
-        pow_out_(Tensor<T>::create(Shape{batch_size})),
+  // Constructs a mean squared error loss function with the given shape.
+  explicit MeanSquaredErrorLoss(Shape shape)
+      : sub_out_(Tensor<T>::create(shape)), pow_out_(Tensor<T>::create(shape)),
         mean_out_(Tensor<T>::create(Shape{1})) {}
 
   // Calculate the mean squared error between the predictions and targets and
   // return the result.
   //
-  // The predictions must be of size (batch_size).
-  // The targets must be of size (batch_size).
+  // The predictions must be the same shape as the loss function.
+  // The targets must be the same shape as the loss function.
   // The output will be of size (1).
   // The returned tensor will be modified in-place during each forward pass.
   [[nodiscard]] auto operator()(Predictions predictions, Targets targets)
@@ -157,11 +156,7 @@ public:
     Predictions() = delete;
 
     // Constructs a predictions object with the given predictions.
-    explicit Predictions(Tensor<T> &predictions) : tensor_(predictions) {
-      if (tensor_.get().shape().numdim() != 1) {
-        throw std::invalid_argument("The predictions must be a 1D tensor.");
-      }
-    }
+    explicit Predictions(Tensor<T> &predictions) : tensor_(predictions) {}
 
   private:
     std::reference_wrapper<Tensor<T>> tensor_;
@@ -181,11 +176,7 @@ public:
     Targets() = delete;
 
     // Constructs a targets object with the given targets.
-    explicit Targets(Tensor<T> &targets) : tensor_(targets) {
-      if (tensor_.get().shape().numdim() != 1) {
-        throw std::invalid_argument("The targets must be a 1D tensor.");
-      }
-    }
+    explicit Targets(Tensor<T> &targets) : tensor_(targets) {}
 
   private:
     std::reference_wrapper<Tensor<T>> tensor_;

@@ -62,7 +62,7 @@ auto main() -> int {
     slope->set_requires_grad(true);
 
     // Loss.
-    auto mse = MeanSquaredErrorLoss<double>(batch_size);
+    auto mse = MeanSquaredErrorLoss<double>(Shape{batch_size});
 
     // Optimizer.
     auto optimizer = SGD<double>(learning_rate);
