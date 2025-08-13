@@ -29,7 +29,7 @@ public:
          dimension_size_t batch_size)
       : weights_(std::move(weights.tensor_)),
         biases_(std::move(biases.tensor_)),
-        broadcast_out_(
+        biases_broadcasted(
             Tensor<T>::create(Shape{batch_size, biases_->shape().numel()})),
         matmul_out_(Tensor<T>::create(Shape{batch_size, weights_->shape()[1]})),
         add_out_(Tensor<T>::create(Shape{batch_size, weights_->shape()[1]})) {
@@ -49,7 +49,7 @@ public:
   // The returned tensor will be modified in-place during each forward pass.
   [[nodiscard]] auto operator()(Tensor<T> &input) -> Tensor<T> & {
     return input.matmul(*weights_, *matmul_out_)
-        .add(biases_->broadcast(*broadcast_out_), *add_out_);
+        .add(biases_->broadcast(*biases_broadcasted), *add_out_);
   }
 
   // Returns the weights of the linear layer.
@@ -113,7 +113,7 @@ private:
   // Biases have shape (batch_size, output_size).
   std::shared_ptr<Tensor<T>> biases_;
   // Tensors to store the outputs of the tensor operations.
-  std::shared_ptr<Tensor<T>> broadcast_out_;
+  std::shared_ptr<Tensor<T>> biases_broadcasted;
   std::shared_ptr<Tensor<T>> matmul_out_;
   std::shared_ptr<Tensor<T>> add_out_;
 };

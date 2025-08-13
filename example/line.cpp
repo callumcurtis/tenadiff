@@ -29,15 +29,13 @@ auto main() -> int {
     const int report_loss_every_n_batches = 10;
 
     // Sampling.
-    std::random_device random_device;
+    std::mt19937 rng(std::random_device{}());
     std::uniform_real_distribution<double> uniform_distribution(-1.0, 1.0);
 
     auto get_sample = [actual_bias, actual_slope, &uniform_distribution,
-                       &random_device]() {
-      const auto x = // NOLINT(readability-identifier-length)
-          uniform_distribution(random_device);
-      const auto y = actual_bias + // NOLINT(readability-identifier-length)
-                     (actual_slope * x);
+                       &rng]() {
+      const auto x = uniform_distribution(rng);
+      const auto y = actual_bias + (actual_slope * x);
       return std::make_pair(x, y);
     };
 
@@ -45,8 +43,7 @@ auto main() -> int {
       std::vector<double> inputs;
       std::vector<double> targets;
       for (auto i = 0; i < batch_size; ++i) {
-        const auto [x, y] = // NOLINT(readability-identifier-length)
-            get_sample();
+        const auto [x, y] = get_sample();
         inputs.push_back(x);
         targets.push_back(y);
       }
@@ -55,11 +52,15 @@ auto main() -> int {
           Tensor<double>::create({batch_size}, std::move(targets)));
     };
 
-    // Parameters.
+    // Model.
     auto bias = Tensor<double>::create({1}, {initial_bias});
     bias->set_requires_grad(true);
     auto slope = Tensor<double>::create({1}, {initial_slope});
     slope->set_requires_grad(true);
+    auto bias_broadcasted = Tensor<double>::create({batch_size});
+    auto slope_broadcasted = Tensor<double>::create({batch_size});
+    auto mul_out = Tensor<double>::create({batch_size});
+    auto add_out = Tensor<double>::create({batch_size});
 
     // Loss.
     auto mse = MeanSquaredErrorLoss<double>(Shape{batch_size});
@@ -71,16 +72,12 @@ auto main() -> int {
     int consecutive_batches_with_acceptable_mse = 0;
     for (auto i = 0; i < max_batches; ++i) {
       auto [inputs, targets] = get_batch();
-      auto broadcast_bias = Tensor<double>::create({batch_size});
-      auto broadcast_slope = Tensor<double>::create({batch_size});
-      auto mul_output = Tensor<double>::create({batch_size});
-      auto add_output = Tensor<double>::create({batch_size});
 
-      bias->broadcast(*broadcast_bias);
-      slope->broadcast(*broadcast_slope);
-      inputs->mul(*broadcast_slope, *mul_output);
-      mul_output->add(*broadcast_bias, *add_output);
-      auto &loss = mse(MeanSquaredErrorLoss<double>::Predictions(*add_output),
+      bias->broadcast(*bias_broadcasted);
+      slope->broadcast(*slope_broadcasted);
+      inputs->mul(*slope_broadcasted, *mul_out);
+      auto &predictions = mul_out->add(*bias_broadcasted, *add_out);
+      auto &loss = mse(MeanSquaredErrorLoss<double>::Predictions(predictions),
                        MeanSquaredErrorLoss<double>::Targets(*targets));
 
       auto compute_graph = loss.compute_graph();

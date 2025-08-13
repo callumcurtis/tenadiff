@@ -2,9 +2,11 @@
 
 #include <cassert>
 #include <cmath>
+#include <concepts>
 #include <initializer_list>
 #include <memory>
 #include <numeric>
+#include <random>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -35,6 +37,8 @@ template <typename T> class Tensor {
   };
 
 public:
+  class Init;
+
   // No default constructor.
   Tensor() = delete;
 
@@ -1011,3 +1015,60 @@ private:
     return *gradient_;
   }
 };
+
+// Tensor initialization utilities.
+template <typename T> class Tensor<T>::Init { // LCOV_EXCL_START
+  // TODO: support injecting a random number generator to enable unit testing.
+  // Then, remove the lcov exclusion annotations.
+public:
+  Init() = delete;
+
+  // Uniform real distribution.
+  //
+  // The lower bound is inclusive and the upper bound is exclusive.
+  static auto uniform(Shape shape, T lower, T upper)
+      -> std::shared_ptr<Tensor<T>>
+    requires std::floating_point<T>
+  {
+    return with_distribution(shape,
+                             std::uniform_real_distribution<T>(lower, upper));
+  }
+
+  // Uniform integer distribution.
+  //
+  // The lower and upper bounds are inclusive.
+  static auto uniform(Shape shape, T lower, T upper)
+      -> std::shared_ptr<Tensor<T>>
+    requires std::integral<T>
+  {
+    return with_distribution(shape,
+                             std::uniform_int_distribution<T>(lower, upper));
+  }
+
+  // Kaiming uniform initialization.
+  //
+  // Uses fan-in mode and a gain of sqrt(2), suitable for ReLU.
+  // https://github.com/pytorch/pytorch/blob/ba56102387ef21a3b04b357e5b183d48f0afefc7/torch/nn/init.py#L534
+  static auto kaiming_uniform(Shape shape) -> std::shared_ptr<Tensor<T>>
+    requires std::floating_point<T>
+  {
+    const T bound = std::sqrt(6.0 / static_cast<T>(shape.at(0)));
+    return uniform(shape, -bound, bound);
+  }
+
+private:
+  static auto get_rng() -> std::mt19937 & {
+    static std::mt19937 rng(std::random_device{}());
+    return rng;
+  }
+
+  template <typename Distribution>
+  static auto with_distribution(Shape shape, Distribution distribution)
+      -> std::shared_ptr<Tensor<T>> {
+    std::mt19937 &rng = get_rng();
+    std::vector<T> data(shape.numel());
+    std::generate(data.begin(), data.end(),
+                  [&rng, &distribution]() { return distribution(rng); });
+    return Tensor<T>::create(shape, std::move(data));
+  }
+}; // LCOV_EXCL_STOP
