@@ -1,6 +1,9 @@
 // Fit a line.
 //
-// The line is defined by a bias and a slope.
+// Usage:
+//   line <bias> <slope>
+//
+// The line is defined by the bias and slope.
 //   y = bias + slope * x
 //
 // We sample points from the line and fit our learned bias and slope
@@ -15,6 +18,9 @@
 #include <exception>
 #include <iostream>
 #include <random>
+#include <span>
+#include <stdexcept>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -22,15 +28,22 @@
 #include <nanonet/optimizer.hpp>
 #include <nanonet/tensor.hpp>
 
-auto main() -> int {
+auto main(int argc, char *argv[]) -> int {
   try {
     // Configuration.
+    const auto args = std::span(argv, argc);
+
+    if (args.size() < 3) {
+      throw std::runtime_error("Usage: " + std::string(args[0]) +
+                               " <bias> <slope>");
+    }
+
     const int max_batches = 10'000;
     const int batch_size = 100;
     const double initial_bias = 0.01;
     const double initial_slope = -0.03;
-    const double actual_bias = 0.86;
-    const double actual_slope = 4.3;
+    const double actual_bias = std::stod(args[1]);
+    const double actual_slope = std::stod(args[2]);
     const double acceptable_mse = 1e-4;
     const int min_consecutive_batches_with_acceptable_mse = 100;
     const double learning_rate = 0.2;
