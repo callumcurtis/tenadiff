@@ -1,24 +1,24 @@
-add_library(nanonet STATIC
+add_library(tenodiff STATIC
   shape.cpp
 )
 
-add_library(NanoNet::nanonet ALIAS nanonet)
+add_library(TenoDiff::tenodiff ALIAS tenodiff)
 
-target_include_directories(nanonet PUBLIC
+target_include_directories(tenodiff PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../include>
   $<INSTALL_INTERFACE:include>
 )
 
-install(TARGETS nanonet EXPORT nanonetTargets
+install(TARGETS tenodiff EXPORT tenodiffTargets
   ARCHIVE DESTINATION lib
 )
 
-install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/../include/ DESTINATION include/nanonet
+install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/../include/ DESTINATION include/tenodiff
   FILES_MATCHING PATTERN "*.hpp"
 )
 
-install(EXPORT nanonetTargets
-  FILE NanoNetConfig.cmake
-  NAMESPACE NanoNet::
-  DESTINATION lib/cmake/NanoNet
+install(EXPORT tenodiffTargets
+  FILE TenoDiffConfig.cmake
+  NAMESPACE TenoDiff::
+  DESTINATION lib/cmake/TenoDiff
 )

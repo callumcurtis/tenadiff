@@ -1,9 +1,9 @@
 .PHONY: test generate-coverage coverage install examples line heightmap format lint lint-changed fix verify setup-pre-commit clean
 
 # Paths that require cleaning
-install-dir = $(shell pwd)/install/nanonet
-build-dir = $(shell pwd)/build/nanonet
-coverage-dir = $(shell pwd)/coverage/nanonet
+install-dir = $(shell pwd)/install/tenodiff
+build-dir = $(shell pwd)/build/tenodiff
+coverage-dir = $(shell pwd)/coverage/tenodiff
 example-install-dir = $(shell pwd)/install/example
 example-build-dir = $(shell pwd)/build/example
 heightmap-output-dir = $(shell pwd)/example/heightmap/output/
@@ -28,7 +28,7 @@ coverage: generate-coverage
 
 install:
 	cmake -S . -B $(build-dir) -DCMAKE_INSTALL_PREFIX=$(install-dir)
-	cmake --build $(build-dir) --target nanonet
+	cmake --build $(build-dir) --target tenodiff
 	cmake --install $(build-dir)
 
 examples: install

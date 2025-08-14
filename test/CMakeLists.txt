@@ -12,11 +12,11 @@ add_executable(test
 
 target_include_directories(test
   PRIVATE
-  $<TARGET_PROPERTY:NanoNet::nanonet,INCLUDE_DIRECTORIES>
+  $<TARGET_PROPERTY:TenoDiff::tenodiff,INCLUDE_DIRECTORIES>
 )
 
 target_link_libraries(test
   PRIVATE
-  NanoNet::nanonet
+  TenoDiff::tenodiff
   Catch2::Catch2WithMain
 )

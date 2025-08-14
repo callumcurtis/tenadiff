@@ -44,11 +44,11 @@
 #include <utility>
 #include <vector>
 
-#include <nanonet/linear.hpp>
-#include <nanonet/loss.hpp>
-#include <nanonet/optimizer.hpp>
-#include <nanonet/shape.hpp>
-#include <nanonet/tensor.hpp>
+#include <tenodiff/linear.hpp>
+#include <tenodiff/loss.hpp>
+#include <tenodiff/optimizer.hpp>
+#include <tenodiff/shape.hpp>
+#include <tenodiff/tensor.hpp>
 
 namespace {
 

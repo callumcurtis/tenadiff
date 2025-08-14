@@ -1,5 +1,5 @@
 {
-  description = "NanoNet";
+  description = "TenoDiff";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";

@@ -1,4 +1,4 @@
-# NanoNet
+# TenoDiff
 
 Neural network framework in C++ with no extra dependencies.
 

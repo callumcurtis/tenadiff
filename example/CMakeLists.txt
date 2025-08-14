@@ -1,19 +1,19 @@
 cmake_minimum_required(VERSION 3.2 FATAL_ERROR)
 
-project(NanoNetExamples LANGUAGES CXX)
+project(TenoDiffExamples LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-find_package(NanoNet REQUIRED)
+find_package(TenoDiff REQUIRED)
 
 add_executable(line line/line.cpp)
-target_link_libraries(line PRIVATE NanoNet::nanonet)
+target_link_libraries(line PRIVATE TenoDiff::tenodiff)
 install(TARGETS line DESTINATION bin)
 
 add_executable(heightmap heightmap/heightmap.cpp)
-target_link_libraries(heightmap PRIVATE NanoNet::nanonet)
+target_link_libraries(heightmap PRIVATE TenoDiff::tenodiff)
 install(TARGETS heightmap DESTINATION bin)
 install(FILES heightmap/scripts/png_to_pgm DESTINATION bin)
 install(FILES heightmap/data/pgm/b42eb40cc0d4.pgm DESTINATION data/heightmap)

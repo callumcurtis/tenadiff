@@ -24,9 +24,9 @@
 #include <utility>
 #include <vector>
 
-#include <nanonet/loss.hpp>
-#include <nanonet/optimizer.hpp>
-#include <nanonet/tensor.hpp>
+#include <tenodiff/loss.hpp>
+#include <tenodiff/optimizer.hpp>
+#include <tenodiff/tensor.hpp>
 
 auto main(int argc, char *argv[]) -> int {
   try {
