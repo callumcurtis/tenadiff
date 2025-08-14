@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+
+# Convert a PNG image to a PGM image.
+#
+# Usage:
+#   png_to_pgm <input_file> <output_file> <width> <height>
+#
+# The input file must be a PNG image.
+# The output file will be a PGM image.
+#
+# The output file will be a <width>x<height> PGM image.
+
+magick "$1" -compress none -sample "$3"x"$4" "$2"

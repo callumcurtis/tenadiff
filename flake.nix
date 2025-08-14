@@ -21,6 +21,8 @@
             lcov
             python313Packages.numpy
             python313Packages.torch
+            python313Packages.matplotlib
+            imagemagick
           ];
         };
       }
