@@ -8,11 +8,12 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 find_package(NanoNet REQUIRED)
 
-add_executable(line line.cpp)
+add_executable(line line/line.cpp)
 target_link_libraries(line PRIVATE NanoNet::nanonet)
 install(TARGETS line DESTINATION bin)
 
-add_executable(heightmap heightmap.cpp)
+add_executable(heightmap heightmap/heightmap.cpp)
 target_link_libraries(heightmap PRIVATE NanoNet::nanonet)
 install(TARGETS heightmap DESTINATION bin)
-install(FILES data/heightmap/pgm/b42eb40cc0d4.pgm DESTINATION data/heightmap/pgm)
+install(FILES heightmap/scripts/png_to_pgm DESTINATION bin)
+install(FILES heightmap/data/pgm/b42eb40cc0d4.pgm DESTINATION data/heightmap)

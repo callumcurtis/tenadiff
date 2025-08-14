@@ -21,3 +21,6 @@ scratch/
 
 # vscode
 .vscode/
+
+# examples
+example/heightmap/output/

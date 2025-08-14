@@ -1,4 +1,4 @@
-.PHONY: test generate-coverage coverage install examples format lint lint-changed fix verify setup-pre-commit clean
+.PHONY: test generate-coverage coverage install examples line heightmap format lint lint-changed fix verify setup-pre-commit clean
 
 # Paths that require cleaning
 install-dir = $(shell pwd)/install/nanonet
@@ -6,6 +6,7 @@ build-dir = $(shell pwd)/build/nanonet
 coverage-dir = $(shell pwd)/coverage/nanonet
 example-install-dir = $(shell pwd)/install/example
 example-build-dir = $(shell pwd)/build/example
+heightmap-output-dir = $(shell pwd)/example/heightmap/output/
 
 test:
 	cmake -S . -B $(build-dir)
@@ -35,6 +36,13 @@ examples: install
 	cmake --build $(example-build-dir)
 	cmake --install $(example-build-dir)
 
+line: examples
+	$(example-install-dir)/bin/line 0.86 4.3
+
+heightmap: examples
+	rm -rf $(heightmap-output-dir) && mkdir -p $(heightmap-output-dir)
+	$(example-install-dir)/bin/heightmap $(example-install-dir)/data/heightmap/b42eb40cc0d4.pgm $(heightmap-output-dir)
+
 format:
 	find include example src test -type f \( -name "*.cpp" -o -name "*.hpp" \) | xargs --no-run-if-empty clang-format -i
 
@@ -60,4 +68,4 @@ setup-pre-commit:
 	chmod +x .git/hooks/pre-commit
 
 clean:
-	rm -rf $(build-dir) $(install-dir) $(coverage-dir) $(example-build-dir) $(example-install-dir)
+	rm -rf $(build-dir) $(install-dir) $(coverage-dir) $(example-build-dir) $(example-install-dir) $(heightmap-output-dir)
