@@ -1,3 +1,17 @@
+// Fit a line.
+//
+// The line is defined by a bias and a slope.
+//   y = bias + slope * x
+//
+// We sample points from the line and fit our learned bias and slope
+// parameters to the sampled points in mini-batches.
+//
+// Stochastic gradient descent with mean squared error loss is used to
+// optimize the bias and slope parameters.
+//
+// During training, the loss, learned bias, and learned slope are reported
+// regularly to stdout.
+
 #include <exception>
 #include <iostream>
 #include <random>
@@ -9,12 +23,6 @@
 #include <nanonet/tensor.hpp>
 
 auto main() -> int {
-  // Fit a line.
-  //
-  // The line is defined by a bias and a slope.
-  // We sample points from the line and fit our learned bias and slope
-  // parameters to the sampled points.
-
   try {
     // Configuration.
     const int max_batches = 10'000;
@@ -32,6 +40,10 @@ auto main() -> int {
     std::mt19937 rng(std::random_device{}());
     std::uniform_real_distribution<double> uniform_distribution(-1.0, 1.0);
 
+    // Samples a random x and y pair from the actual line.
+    //
+    // The x value will be used as the input to the model.
+    // The y value will be used as the target.
     auto get_sample = [actual_bias, actual_slope, &uniform_distribution,
                        &rng]() {
       const auto x = uniform_distribution(rng);
@@ -39,6 +51,10 @@ auto main() -> int {
       return std::make_pair(x, y);
     };
 
+    // Samples a batch of x and y pairs from the actual line.
+    //
+    // The inputs to the model consist of the x values of the sampled points.
+    // The targets are the y values of the sampled points.
     auto get_batch = [get_sample, batch_size]() {
       std::vector<double> inputs;
       std::vector<double> targets;
@@ -53,6 +69,12 @@ auto main() -> int {
     };
 
     // Model.
+    //
+    // The parameters of the model are `bias` and `slope`.
+    //
+    // `bias_broadcasted`, `slope_broadcasted`, `mul_out`, and `add_out` are
+    // used to store intermediate results during the forward and backward
+    // passes.
     auto bias = Tensor<double>::create({1}, {initial_bias});
     bias->set_requires_grad(true);
     auto slope = Tensor<double>::create({1}, {initial_slope});
@@ -73,10 +95,14 @@ auto main() -> int {
     for (auto i = 0; i < max_batches; ++i) {
       auto [inputs, targets] = get_batch();
 
+      // The bias and slope parameters must be broadcasted to match the shape
+      // of the inputs.
+      //   predictions = bias.broadcast() + slope.broadcast() * inputs
       bias->broadcast(*bias_broadcasted);
       slope->broadcast(*slope_broadcasted);
       inputs->mul(*slope_broadcasted, *mul_out);
       auto &predictions = mul_out->add(*bias_broadcasted, *add_out);
+
       auto &loss = mse(MeanSquaredErrorLoss<double>::Predictions(predictions),
                        MeanSquaredErrorLoss<double>::Targets(*targets));
 
