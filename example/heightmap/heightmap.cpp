@@ -44,11 +44,11 @@
 #include <utility>
 #include <vector>
 
-#include <tenodiff/linear.hpp>
-#include <tenodiff/loss.hpp>
-#include <tenodiff/optimizer.hpp>
-#include <tenodiff/shape.hpp>
-#include <tenodiff/tensor.hpp>
+#include <tenadiff/linear.hpp>
+#include <tenadiff/loss.hpp>
+#include <tenadiff/optimizer.hpp>
+#include <tenadiff/shape.hpp>
+#include <tenadiff/tensor.hpp>
 
 namespace {
 

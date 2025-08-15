@@ -1,5 +1,5 @@
 {
-  description = "TenoDiff";
+  description = "TenaDiff";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";

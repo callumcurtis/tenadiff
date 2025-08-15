@@ -1,24 +1,24 @@
-add_library(tenodiff STATIC
+add_library(tenadiff STATIC
   shape.cpp
 )
 
-add_library(TenoDiff::tenodiff ALIAS tenodiff)
+add_library(TenaDiff::tenadiff ALIAS tenadiff)
 
-target_include_directories(tenodiff PUBLIC
+target_include_directories(tenadiff PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../include>
   $<INSTALL_INTERFACE:include>
 )
 
-install(TARGETS tenodiff EXPORT tenodiffTargets
+install(TARGETS tenadiff EXPORT tenadiffTargets
   ARCHIVE DESTINATION lib
 )
 
-install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/../include/ DESTINATION include/tenodiff
+install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/../include/ DESTINATION include/tenadiff
   FILES_MATCHING PATTERN "*.hpp"
 )
 
-install(EXPORT tenodiffTargets
-  FILE TenoDiffConfig.cmake
-  NAMESPACE TenoDiff::
-  DESTINATION lib/cmake/TenoDiff
+install(EXPORT tenadiffTargets
+  FILE TenaDiffConfig.cmake
+  NAMESPACE TenaDiff::
+  DESTINATION lib/cmake/TenaDiff
 )

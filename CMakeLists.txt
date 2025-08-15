@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.2 FATAL_ERROR)
 
-project(TenoDiff LANGUAGES CXX)
+project(TenaDiff LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 

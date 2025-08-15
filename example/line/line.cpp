@@ -24,9 +24,9 @@
 #include <utility>
 #include <vector>
 
-#include <tenodiff/loss.hpp>
-#include <tenodiff/optimizer.hpp>
-#include <tenodiff/tensor.hpp>
+#include <tenadiff/loss.hpp>
+#include <tenadiff/optimizer.hpp>
+#include <tenadiff/tensor.hpp>
 
 auto main(int argc, char *argv[]) -> int {
   try {

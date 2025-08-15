@@ -12,11 +12,11 @@ add_executable(test
 
 target_include_directories(test
   PRIVATE
-  $<TARGET_PROPERTY:TenoDiff::tenodiff,INCLUDE_DIRECTORIES>
+  $<TARGET_PROPERTY:TenaDiff::tenadiff,INCLUDE_DIRECTORIES>
 )
 
 target_link_libraries(test
   PRIVATE
-  TenoDiff::tenodiff
+  TenaDiff::tenadiff
   Catch2::Catch2WithMain
 )
