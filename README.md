@@ -364,8 +364,27 @@ It extends the `SGD` optimizer with a momentum term.
 |--------|-------------|
 | `SGDWithMomentum::step()` | Perform a single optimization step on the parameters of a compute graph. |
 
+## Performance
+
+Based on profiling of the `heightmap` example, we can see that the `Tensor::matmul` forward and backward
+passes are the most expensive operations.
+
+```bash
+> perf record -F 99 -p <pid> -g -- sleep 60
+> perf script > scratch/out.perf
+> stackcollapse-perf.pl scratch/out.perf > scratch/out.folded
+> flamegraph.pl scratch/out.folded > example/heightmap/data/flamegraph.svg
+```
+
+[`example/heightmap/data/flamegraph.svg`](example/heightmap/data/flamegraph.svg)
+
+![Flamegraph](example/heightmap/data/flamegraph.svg)
+
+There are definitely ways to improve performance. Further optimization will be left as future work.
+
 ## Future Work
 
+- Optimize `Tensor::matmul`
 - Gradient clipping
 - Adam optimizer
 - Classifier example

@@ -23,6 +23,8 @@
             python313Packages.torch
             python313Packages.matplotlib
             imagemagick
+            flamegraph
+            linuxKernel.packages.linux_6_12.perf
           ];
         };
       }
